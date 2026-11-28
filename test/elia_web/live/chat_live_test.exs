@@ -1589,6 +1589,37 @@ defmodule EliaWeb.ChatLiveTest do
     assert render(view) =~ "A whole answer."
   end
 
+  # RESUME-10, UI-57: a turn that had paused at a limit when the app restarted
+  # comes back paused, so the chat shows the banner and the two decisions on
+  # first render exactly as it did before the restart — a session starting for
+  # the chat restores the pause (RESUME-10), and the page reads it from the
+  # snapshot (UI-57).
+  test "a chat whose turn came back paused shows its banner on first render", %{conn: conn} do
+    with_empty_store(fn ->
+      id = Agent.new_id()
+      on_exit(fn -> Agent.delete(id) end)
+
+      # LIMIT-10: the pause's own message is the last thing the chat holds, and
+      # its record still holds the turn, so the restart caught it waiting.
+      pause = %{
+        Message.harness("Step limit reached (2 steps).")
+        | meta: %{harness: true, limit: {:steps, 2}}
+      }
+
+      :ok =
+        Elia.Store.save(id, [Message.user("run it"), pause],
+          turn: %{id: "turn-1", started_at: DateTime.utc_now()}
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/c/#{id}")
+
+      assert has_element?(view, "#pause-banner")
+      assert has_element?(view, "#pause-message", "Step limit reached (2 steps).")
+      assert has_element?(view, "#resume-button")
+      assert has_element?(view, "#fail-button")
+    end)
+  end
+
   # UI-77: a store of its own — a throwaway runtime root, where Elia's data and
   # so the saved chats live (DEPLOY-2) — so what `/` resumes doesn't depend on
   # the chats other tests leave behind. A session left running by an earlier

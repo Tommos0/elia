@@ -1,6 +1,6 @@
 # Auto resume
 
-Status: Draft
+Status: Implemented
 
 A turn runs in the chat's session process (SESS-1), and a restart kills it: the
 session and the turn's task are gone, the chat is left with the messages the
@@ -204,14 +204,14 @@ STORE-30).
 
 `test/elia/auto_resume_test.exs` (the boot scan and what it leaves alone,
 RESUME-1, RESUME-6; a resumed turn, its notice and its record, RESUME-2 to
-RESUME-5; a chat whose turn was paused at a limit, RESUME-8; a sub-task chat
-resumed, and its result collected by a parent's
-`await_task` after its chat is marked done, RESUME-7),
-`test/elia/agent_test.exs` (the notice for a turn whose last message was a tool
-call, INTR-3, SESS-21), `test/elia/store_test.exs` (STORE-39, and the `resumed`
-key a resumed turn's record carries, STORE-30), `test/elia/tasks_test.exs` (a
-child resumed after a restart is still its parent's child and a parent's
-`await_task` on it still waits, RESUME-7).
-
-No test: RESUME-9, RESUME-10, RESUME-11 — the code is not written yet; the tests
-come with it and this line goes with them.
+RESUME-5; a turn that was waiting for the user, RESUME-9, and what the user then
+decides, RESUME-11; a chat whose turn was paused at a limit, RESUME-8, and the
+two decisions that release it, RESUME-10; a sub-task chat resumed, and its
+result collected by a parent's `await_task` after its chat is marked done,
+RESUME-7), `test/elia/agent_test.exs` (the notice for a turn whose last message
+was a tool call, INTR-3, SESS-21), `test/elia/store_test.exs` (STORE-39, and the
+`resumed` and `awaiting` keys a turn's record carries, STORE-30),
+`test/elia/tasks_test.exs` (a child resumed after a restart is still its
+parent's child and a parent's `await_task` on it still waits, RESUME-7),
+`test/elia_web/live/chat_live_test.exs` (the banner a turn that came back paused
+shows on first render, UI-57, RESUME-10).

@@ -440,8 +440,8 @@ defmodule Elia.AutoResumeTest do
     assert Store.load_turn(id) == nil
   end
 
-  # RESUME-8
-  test "a chat whose turn was paused at a limit is not resumed" do
+  # RESUME-8, RESUME-10
+  test "a chat whose turn was paused at a limit comes back paused, not resumed" do
     resume_on()
 
     id = Agent.new_id()
@@ -454,17 +454,306 @@ defmodule Elia.AutoResumeTest do
       | meta: %{harness: true, limit: {:steps, 100}}
     }
 
-    :ok = saved_turn(id, [Message.user("run it"), pause])
+    turn = %{id: "turn-1", started_at: DateTime.utc_now()}
+    :ok = saved_turn(id, [Message.user("run it"), pause], turn: turn)
 
     Agent.subscribe(id)
     {:ok, _pid} = Agent.ensure_started(id)
 
-    # RESUME-8: the decision stays the user's, so the chat says the app restarted
-    # instead of carrying the turn on.
-    assert [_, _, %Message{meta: %{interrupted: true}} = notice] = Agent.snapshot(id).messages
-    assert Message.text_content(notice) =~ "Send a message to carry on"
-    assert %{status: :idle} = Agent.snapshot(id)
+    # RESUME-8, RESUME-10: nothing carries the turn on — the decision stays the
+    # user's — and the chat comes back paused, with the message the turn had and
+    # the page's own banner (UI-57).
+    assert_receive {:agent, ^id, {:paused, "Step limit reached (100 steps)."}}, 10_000
+
+    snapshot = Agent.snapshot(id)
+    assert snapshot.status == :paused
+    assert snapshot.pause == "Step limit reached (100 steps)."
+    assert [%Message{role: :user}, %Message{meta: %{limit: {:steps, 100}}}] = snapshot.messages
+    assert id in Agent.paused()
+
+    # No INTR-3 notice: a turn waiting for the user is not one the restart cut
+    # short in the way that notice describes (RESUME-9), and its record is still
+    # the chat's, since the turn is not over (STORE-30).
+    refute Enum.any?(snapshot.messages, &Map.get(&1.meta, :interrupted))
+    assert Store.load_turn(id) == turn
+  end
+
+  # RESUME-9, RESUME-11
+  test "a turn whose step was waiting for approval comes back waiting" do
+    resume_on()
+
+    id = Agent.new_id()
+    on_exit(fn -> stop_session(id) end)
+
+    # The turn's last message is the one that asked for the calls, and its record
+    # says the step was waiting for the user (RESUME-9, STORE-30).
+    calls = [
+      FakeLLM.tool_call("c1", "shell", %{"command" => "echo one"}),
+      FakeLLM.tool_call("c2", "shell", %{"command" => "echo two"})
+    ]
+
+    turn = %{id: "turn-1", started_at: DateTime.utc_now(), awaiting: true}
+    :ok = saved_turn(id, [Message.user("run it"), FakeLLM.assistant(calls)], turn: turn)
+
+    Agent.subscribe(id)
+    {:ok, _pid} = Agent.ensure_started(id)
+
+    # RESUME-9: both calls are put to the user again, in the state they were in,
+    # and no model call and no tool runs before they decide.
+    assert_receive {:agent, ^id, {:status, :awaiting_approval}}, 10_000
+
+    snapshot = Agent.snapshot(id)
+    assert snapshot.status == :awaiting_approval
+    assert snapshot.tool_status["c1"] == :awaiting_approval
+    assert snapshot.tool_status["c2"] == :awaiting_approval
+    assert FakeLLM.requests() == []
+
+    # Nothing says the app restarted: the turn is waiting, not interrupted
+    # (RESUME-9), and its record still says a step waits for the user.
+    refute Enum.any?(snapshot.messages, &Map.get(&1.meta, :interrupted))
+    assert Store.load_turn(id) == turn
+
+    # RESUME-11: what the user decides is the turn's own work — the two calls run
+    # where the restart cut them off, in their own order, and the turn goes on in
+    # the same step sequence, over the history the chat holds, with no new user
+    # message and no notice.
+    FakeLLM.push(FakeLLM.assistant([Message.text("Both done.")]))
+    :ok = Agent.approve(id, "c1")
+    :ok = Agent.approve(id, "c2")
+
+    await_status(id, :idle)
+
+    messages = Agent.snapshot(id).messages
+    results = Enum.find(messages, &(&1.role == :tool))
+    assert [%{tool_call_id: "c1"}, %{tool_call_id: "c2"}] = results.content
+    assert Message.text_content(List.last(messages)) == "Both done."
+    assert Enum.count(messages, &(&1.role == :user)) == 1
+
+    # The turn is over, so its record goes with it (INTR-1).
     assert Store.load_turn(id) == nil
+  end
+
+  # RESUME-9, RESUME-11, ASK-3
+  test "a turn whose step was waiting for an answer comes back waiting" do
+    resume_on()
+
+    id = Agent.new_id()
+    on_exit(fn -> stop_session(id) end)
+
+    call =
+      FakeLLM.tool_call("q1", "ask_user", %{
+        "question" => "Which way?",
+        "options" => ["One", "Two"]
+      })
+
+    turn = %{id: "turn-1", started_at: DateTime.utc_now(), awaiting: true}
+    :ok = saved_turn(id, [Message.user("ask me"), FakeLLM.assistant([call])], turn: turn)
+
+    Agent.subscribe(id)
+    {:ok, _pid} = Agent.ensure_started(id)
+
+    # RESUME-9: the question is put to the user again and nothing runs before
+    # they answer.
+    assert_receive {:agent, ^id, {:status, :awaiting_input}}, 10_000
+    assert Agent.snapshot(id).tool_status["q1"] == :awaiting_input
+    assert FakeLLM.requests() == []
+
+    # ASK-4, RESUME-11: the answer releases the turn and reaches the tool as an
+    # ordinary answer does — the result is the one the call the restart cut off
+    # would have had.
+    FakeLLM.push(FakeLLM.assistant([Message.text("Thanks.")]))
+    :ok = Agent.answer(id, "q1", "One")
+
+    await_status(id, :idle)
+
+    messages = Agent.snapshot(id).messages
+    results = Enum.find(messages, &(&1.role == :tool))
+    assert [%{tool_call_id: "q1", content: content}] = results.content
+    assert content =~ "One"
+    assert Message.text_content(List.last(messages)) == "Thanks."
+  end
+
+  # RESUME-9, RESUME-11
+  test "a turn an automatic resume started, caught waiting, comes back waiting" do
+    resume_on()
+
+    id = Agent.new_id()
+    on_exit(fn -> stop_session(id) end)
+
+    calls = [FakeLLM.tool_call("c1", "shell", %{"command" => "echo one"})]
+
+    # RESUME-5's one-resume rule is about a turn an automatic resume started, so
+    # a record that says both comes back waiting: the user's decision is not one
+    # the notice telling them to carry on can stand in for (RESUME-9).
+    turn = %{id: "turn-1", started_at: DateTime.utc_now(), resumed: true, awaiting: true}
+
+    :ok = saved_turn(id, [Message.user("run it"), FakeLLM.assistant(calls)], turn: turn)
+
+    Agent.subscribe(id)
+    {:ok, _pid} = Agent.ensure_started(id)
+
+    assert_receive {:agent, ^id, {:status, :awaiting_approval}}, 10_000
+    assert Agent.snapshot(id).tool_status["c1"] == :awaiting_approval
+    refute Enum.any?(Agent.snapshot(id).messages, &Map.get(&1.meta, :interrupted))
+    assert FakeLLM.requests() == []
+  end
+
+  # STORE-30, RESUME-9
+  test "the chat's record says a step waits for the user, and stops saying so when they decide" do
+    id = Agent.new_id()
+    on_exit(fn -> stop_session(id) end)
+
+    FakeLLM.push(FakeLLM.assistant([FakeLLM.tool_call("c1", "shell", %{"command" => "echo hi"})]))
+
+    Agent.subscribe(id)
+    {:ok, _pid} = Agent.ensure_started(id)
+
+    # APPR-14, APPR-8: a new chat auto-approves what can be auto-approved, so
+    # this one call is put to the user.
+    :ok = Agent.set_auto_approve(id, "shell", false)
+    :ok = Agent.send_message(id, "run it")
+
+    await_status(id, :awaiting_approval)
+
+    # RESUME-9: while the step waits for the user the record says so, which is
+    # what a session starting after a restart reads it by. The turn is in flight,
+    # so the record is there (STORE-30).
+    assert %{id: turn_id, started_at: %DateTime{}} = waiting = Store.load_turn(id)
+    assert Map.get(waiting, :awaiting) == true
+    assert String.starts_with?(turn_id, id)
+
+    # The loop's next step waits on the model, so the record can be read with the
+    # user's decision made and the turn still running.
+    test = self()
+
+    FakeLLM.push(fn _request, _on_event ->
+      send(test, {:model_called, self()})
+
+      receive do
+        :release ->
+          {:ok,
+           %{
+             message: FakeLLM.assistant([Message.text("Done.")]),
+             stop_reason: :end_turn,
+             model: "fake",
+             usage: %{}
+           }}
+      end
+    end)
+
+    :ok = Agent.approve(id, "c1")
+
+    # STORE-30: the wait is cleared when the last of the calls is decided — the
+    # call is running now, so a restart here closes it as SESS-21 closes one the
+    # app stopped in the middle of, rather than putting it to the user again.
+    assert_receive {:model_called, loop}, 20_000
+    refute Map.has_key?(Store.load_turn(id), :awaiting)
+
+    send(loop, :release)
+    await_status(id, :idle)
+
+    # INTR-1: only the turn's end takes the record off the file.
+    assert Store.load_turn(id) == nil
+  end
+
+  # RESUME-10, RESUME-11
+  test "continuing a turn that came back paused carries it on from the history" do
+    resume_on()
+
+    id = Agent.new_id()
+    on_exit(fn -> stop_session(id) end)
+
+    pause = %{
+      Message.harness("Step limit reached (2 steps).")
+      | meta: %{harness: true, limit: {:steps, 2}}
+    }
+
+    :ok =
+      saved_turn(id, [Message.user("run it"), pause],
+        turn: %{id: "turn-1", started_at: DateTime.utc_now()}
+      )
+
+    Agent.subscribe(id)
+    {:ok, _pid} = Agent.ensure_started(id)
+    assert_receive {:agent, ^id, {:status, :paused}}, 10_000
+
+    # SESS-27: the composer is closed while the pause stands, exactly as it is
+    # for a pause that was never interrupted.
+    assert {:error, :busy} = Agent.send_message(id, "carry on")
+
+    # RESUME-10: Continue is one of the same two answers, and it carries the turn
+    # on from the history the chat holds.
+    FakeLLM.push(FakeLLM.assistant([Message.text("Carried on.")]))
+    :ok = Agent.resume(id)
+
+    await_status(id, :idle)
+    assert Agent.snapshot(id).pause == nil
+    refute id in Agent.paused()
+
+    # RESUME-10, RESUME-3: the turn carries on over the history the chat holds —
+    # the message that started it and the pause's own, which a turn the app
+    # restarted into is sent as INTR-3's notice is (STOP-3) — and with no new
+    # user message.
+    assert [request] = FakeLLM.requests()
+    texts = Enum.map(request.messages, &Message.text_content/1)
+    assert "run it" in texts
+    assert Enum.any?(texts, &(&1 =~ "Step limit reached (2 steps)."))
+
+    # RESUME-11: it is an ordinary turn from there — its end takes the record off
+    # the chat (INTR-1), and the history holds the two messages the turn had and
+    # the one it answered with, and no new user message.
+    assert Store.load_turn(id) == nil
+
+    assert [%Message{role: :user}, %Message{meta: %{limit: {:steps, 2}}}, last] =
+             Agent.snapshot(id).messages
+
+    assert Message.text_content(last) == "Carried on."
+  end
+
+  # RESUME-10, SESS-11, STOP-1
+  test "failing a turn that came back paused ends it with the limit's error" do
+    resume_on()
+
+    id = Agent.new_id()
+    on_exit(fn -> stop_session(id) end)
+
+    pause = %{
+      Message.harness("Standing still: shell returned the same result 4 times.")
+      | meta: %{harness: true, limit: {:repetition, "shell", 4}}
+    }
+
+    :ok =
+      saved_turn(id, [Message.user("run it"), pause],
+        turn: %{id: "turn-1", started_at: DateTime.utc_now()}
+      )
+
+    Agent.subscribe(id)
+    {:ok, _pid} = Agent.ensure_started(id)
+    assert_receive {:agent, ^id, {:status, :paused}}, 10_000
+
+    # RESUME-10: Fail ends the turn with the limit's error, as it does for a
+    # pause that was never interrupted (STOP-1, LIMIT-13).
+    :ok = Agent.fail_task(id)
+
+    assert_receive {:agent, ^id, {:error, stopped}}, 10_000
+    assert stopped =~ "Stopped standing still: shell returned the same result 4 times"
+    await_status(id, :idle)
+
+    assert Agent.snapshot(id).pause == nil
+    assert Store.load_turn(id) == nil
+
+    # STOP-1, STOP-2: the transcript holds both — that the turn waited and that
+    # it was ended at the limit.
+    messages = Agent.snapshot(id).messages
+    assert %Message{meta: %{limit: {:repetition, "shell", 4}}} = Enum.at(messages, -2)
+    assert %Message{meta: %{stopped: :limit}} = List.last(messages)
+
+    # RESUME-10: and its next message starts a new turn, as it does after a pause
+    # that was never interrupted.
+    FakeLLM.push(FakeLLM.assistant([Message.text("Fresh turn.")]))
+    :ok = Agent.send_message(id, "again")
+    await_status(id, :idle)
+    assert Message.text_content(List.last(Agent.snapshot(id).messages)) == "Fresh turn."
   end
 
   # RESUME-7, SUBTASK-20, SUBTASK-27, SUBTASK-33

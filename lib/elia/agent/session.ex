@@ -181,7 +181,14 @@ defmodule Elia.Agent.Session do
     turn = if persist, do: Elia.Store.load_turn(opts[:id])
 
     # SESS-21: tool calls the app stopped in the middle of never got a result.
-    state = close_dangling_tool_calls(state, "The app restarted while this tool was running.")
+    # RESUME-9: except the calls the turn's step was waiting on — those are not
+    # calls the app stopped in the middle of, and they are put to the user again
+    # rather than closed.
+    state =
+      if waiting?(turn),
+        do: state,
+        else: close_dangling_tool_calls(state, "The app restarted while this tool was running.")
+
     # INTR-3, RESUME-2: and if the chat carried a turn record, that turn was cut
     # short by the restart: it carries on when automatic resume applies
     # (RESUME-3) and says so otherwise.
@@ -498,8 +505,11 @@ defmodule Elia.Agent.Session do
 
   defp dispatch(:stop, _from, %{task: nil} = state) do
     # COMPACT-43: with no loop running, what a stop ends is a summary in flight
-    # and the turn that was waiting on it.
-    {:reply, :ok, end_pending_turn(stop_children(cancel_fold(state)))}
+    # and the turn that was waiting on it. RESUME-10: and a turn that came back
+    # paused, which has no loop to stop either — the decision is the user's.
+    state = state |> stop_children() |> cancel_fold() |> end_pending_turn()
+
+    {:reply, :ok, end_restored_turn(state)}
   end
 
   defp dispatch(:stop, _from, state) do
@@ -533,6 +543,35 @@ defmodule Elia.Agent.Session do
   defp dispatch(:fail_task, _from, %{pause: _message, task: %Task{pid: pid}} = state) do
     send(pid, {:pause_decision, :fail})
     {:reply, :ok, set_status(%{state | pause: nil}, :running)}
+  end
+
+  # RESUME-10: the same decision on a turn that came back paused, which has no
+  # loop to hear it. Continuing carries the turn on from the history the chat
+  # holds, with the step count, the wall-clock budget and the token total started
+  # over as a pause that was never interrupted does (LOOP-19), and the pause is
+  # not asked again.
+  defp dispatch(:resume, _from, %{pause: _message, task: nil} = state) do
+    case Map.get(state, :turn) do
+      %{id: turn_id} ->
+        state = set_status(%{state | pause: nil, turn_start: length(state.messages)}, :running)
+
+        {:reply, :ok,
+         start_loop(state, turn_id, fn session, opts ->
+           Elia.Agent.Loop.run(session, state.messages, opts)
+         end)}
+
+      _ ->
+        {:reply, {:error, :not_paused}, state}
+    end
+  end
+
+  # RESUME-10, SESS-11, STOP-1: failing a turn that came back paused ends it with
+  # the limit's error, as the loop would have reported it.
+  defp dispatch(:fail_task, _from, %{pause: _message, task: nil} = state) do
+    state = %{state | pause: nil}
+    state = stop(state, :limit, limit_message(pause_limit(state)))
+
+    {:reply, :ok, finish_turn(state)}
   end
 
   # SESS-44: the save interval is over. A token that isn't the pending one is a
@@ -639,7 +678,9 @@ defmodule Elia.Agent.Session do
   def handle_info({:loop_await_input, pid, calls}, state) do
     pending = Map.new(calls, &{&1.id, nil})
     state = Enum.reduce(calls, state, &put_tool_status(&2, &1.id, :awaiting_input))
-    {:noreply, set_status_if_changed(%{state | input: {pid, pending}}, :awaiting_input)}
+    state = mark_waiting(%{state | input: {pid, pending}})
+
+    {:noreply, set_status_if_changed(state, :awaiting_input)}
   end
 
   # SESS-27, SESS-37: the loop paused at a limit (LOOP-19) and waits for the
@@ -769,10 +810,12 @@ defmodule Elia.Agent.Session do
   # (APPR-5, APPR-10).
   defp settle(state, pid, decisions) do
     if Enum.any?(decisions, fn {_, d} -> d == :pending end) do
-      set_status_if_changed(%{state | approval: {pid, decisions}}, :awaiting_approval)
+      state = mark_waiting(%{state | approval: {pid, decisions}})
+      set_status_if_changed(state, :awaiting_approval)
     else
       send(pid, {:approval_decisions, decisions})
-      set_status_if_changed(%{state | approval: nil}, :running)
+      state = release_waiting(%{state | approval: nil})
+      set_status_if_changed(state, :running)
     end
   end
 
@@ -783,10 +826,12 @@ defmodule Elia.Agent.Session do
   # every question has one.
   defp settle_input(state, pid, answers) do
     if Enum.any?(answers, fn {_call_id, answer} -> answer == nil end) do
-      set_status_if_changed(%{state | input: {pid, answers}}, :awaiting_input)
+      state = mark_waiting(%{state | input: {pid, answers}})
+      set_status_if_changed(state, :awaiting_input)
     else
       send(pid, {:input_answers, answers})
-      set_status_if_changed(%{state | input: nil}, :running)
+      state = release_waiting(%{state | input: nil})
+      set_status_if_changed(state, :running)
     end
   end
 
@@ -1598,6 +1643,20 @@ defmodule Elia.Agent.Session do
   end
 
   defp run_turn(state, turn_id) do
+    history = state.messages
+
+    start_loop(state, turn_id, fn session, opts ->
+      Elia.Agent.Loop.run(session, history, opts)
+    end)
+  end
+
+  # SESS-3, RESUME-3, RESUME-9, RESUME-10: the loop a turn runs in, in a task of
+  # its own, over the history the turn carries on from — the chat's, as a message
+  # starts one, or the history a restored turn resumes with. A turn a message
+  # starts and one that carries on after a restart differ in nothing else: the
+  # chat's own model selection, limits, jail setting, effort and project are the
+  # turn's either way.
+  defp start_loop(state, turn_id, run) do
     session = self()
 
     # The chat's model selected now is used for the whole turn. An explicit
@@ -1637,9 +1696,7 @@ defmodule Elia.Agent.Session do
     opts = Keyword.merge(Elia.Limits.loop_opts(settings(state).limits), opts)
 
     task =
-      Task.Supervisor.async_nolink(Elia.Agent.TaskSupervisor, fn ->
-        Elia.Agent.Loop.run(session, state.messages, opts)
-      end)
+      Task.Supervisor.async_nolink(Elia.Agent.TaskSupervisor, fn -> run.(session, opts) end)
 
     set_status(%{state | task: task}, :running)
   end
@@ -1664,20 +1721,124 @@ defmodule Elia.Agent.Session do
   # is what the chat gets. Which caller started the session makes no difference,
   # so a page opening the chat and the boot scan agree.
   defp resume_or_note(state, nil), do: state
-  defp resume_or_note(state, %{resumed: true}), do: note_interrupted_turn(state)
 
-  defp resume_or_note(state, _turn) do
-    if resumable?(state), do: resume_turn(state), else: note_interrupted_turn(state)
+  # RESUME-9: the record says the turn's step was waiting for the user when the
+  # app stopped, so those calls are put to them again — whatever the resume
+  # setting is (RESUME-6), and even for a turn an automatic resume started
+  # (RESUME-11). The wait is read before every other answer, since it is the one
+  # thing a restart cannot decide for the user.
+  defp resume_or_note(state, %{awaiting: true} = turn), do: restore_wait(state, turn)
+
+  # RESUME-10, RESUME-8: a turn that had paused at a limit comes back paused, so
+  # the decision is still the user's. RESUME-5, RESUME-6: a turn an automatic
+  # resume started is not resumed a second time, and automatic resume switched
+  # off leaves the chat INTR-3's notice.
+  defp resume_or_note(state, turn) do
+    cond do
+      paused?(state) -> restore_pause(state, turn)
+      Map.get(turn, :resumed) -> note_interrupted_turn(state)
+      resumable?(state) -> resume_turn(state)
+      true -> note_interrupted_turn(state)
+    end
   end
 
-  defp resumable?(state), do: Elia.Agent.Resumer.enabled?() and not paused?(state)
+  defp resumable?(_state), do: Elia.Agent.Resumer.enabled?()
+
+  # RESUME-9: only a turn whose record says its step was waiting is read as a
+  # wait: a chat saved before that key was written, and a call the app stopped in
+  # the middle of, are SESS-21's to close — it was running, not waiting.
+  defp waiting?(%{awaiting: true}), do: true
+  defp waiting?(_turn), do: false
 
   # RESUME-8: a turn that was paused at a limit (SESS-27) was waiting for the
   # user's decision, which is the last thing the chat's history holds (LIMIT-10).
-  defp paused?(state) do
+  defp paused?(state), do: pause_limit(state) != nil
+
+  # LIMIT-10, SESS-27: the limit the turn paused at, or nil when the history
+  # doesn't end with a pause's own message.
+  defp pause_limit(state) do
     case List.last(state.messages) do
-      %Message{meta: %{limit: _limit}} -> true
-      _ -> false
+      %Message{meta: %{limit: limit}} -> limit
+      _ -> nil
+    end
+  end
+
+  # RESUME-9: the turn comes back waiting for the user. The calls it was waiting
+  # on are the ones its last message asked for, and the loop runs again from that
+  # message, so a decision releases the step exactly as it did before the restart
+  # (RESUME-11). Nothing is asked of the model before then: the loop's first act
+  # is to put those calls to the user again.
+  defp restore_wait(state, turn) do
+    case List.last(state.messages) do
+      %Message{role: :assistant} = last ->
+        case Message.tool_calls(last) do
+          [] -> note_interrupted_turn(state)
+          calls -> restore_waiting_calls(state, turn, calls)
+        end
+
+      _ ->
+        # A record that says a step was waiting while the history holds no call
+        # to put to the user is one nothing can be asked about, so the turn is
+        # the interrupted one INTR-3 describes.
+        note_interrupted_turn(state)
+    end
+  end
+
+  defp restore_waiting_calls(state, turn, calls) do
+    # INTR-1, STORE-30: the turn's own record, so the saves the wait makes keep
+    # it and a step waiting for the user is read again if the app stops once
+    # more (RESUME-11). `turn_start` is where the message that made these calls
+    # begins: a refusal rolls back to before it, as it does for a turn a message
+    # started (SESS-3).
+    state = %{state | turn: turn, turn_start: length(state.messages) - 1}
+    history = state.messages
+
+    start_loop(state, turn.id, fn session, opts ->
+      Elia.Agent.Loop.resume(session, history, calls, opts)
+    end)
+  end
+
+  # RESUME-10, RESUME-8: the turn comes back paused — the message it paused with
+  # is the one the page shows (UI-57) and the decision is still the user's, who
+  # can continue it or fail it as they could before the restart. The turn is not
+  # over, so its record stays in the chat (STORE-30).
+  defp restore_pause(state, turn) do
+    message = pause_message(pause_limit(state))
+    state = %{state | turn: turn, turn_start: length(state.messages) - 1}
+    state = set_status(%{state | pause: message}, :paused)
+    broadcast(state, {:paused, message})
+    state
+  end
+
+  # RESUME-9, STORE-30: the turn's record says its step is waiting for the user,
+  # so a session starting for the chat puts those calls to them again instead of
+  # closing them (SESS-21). Written as the wait begins and taken off as it ends,
+  # so the calls of a turn the restart caught running are not ones it waits on.
+  defp mark_waiting(state) do
+    case Map.get(state, :turn) do
+      %{awaiting: true} -> state
+      %{id: _id} = turn -> save(%{state | turn: Map.put(turn, :awaiting, true)})
+      _ -> state
+    end
+  end
+
+  defp release_waiting(state) do
+    case Map.get(state, :turn) do
+      %{awaiting: true} = turn -> save(%{state | turn: Map.delete(turn, :awaiting)})
+      _ -> state
+    end
+  end
+
+  # STOP-1, RESUME-10: a turn that came back paused has no loop to stop — the
+  # decision is the user's — so stopping it ends the turn where it stands, as a
+  # stop ends one whose loop was running.
+  defp end_restored_turn(state) do
+    case Map.get(state, :turn) do
+      %{id: _id} ->
+        state |> append(stop_notice(:stopped, "Stopped by the user.")) |> finish_turn()
+
+      _ ->
+        state
     end
   end
 

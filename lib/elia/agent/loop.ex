@@ -90,10 +90,61 @@ defmodule Elia.Agent.Loop do
     # session's side.
     own(session)
 
+    step(context(session, opts), history, 1)
+  end
+
+  @doc """
+  Runs the calls a step was waiting on when the app stopped and carries the turn
+  on from there (RESUME-9, RESUME-11): the calls go to the user again, with the
+  approval and the questions they carry (APPR-1, LOOP-21), and the results of
+  what they decide are the results of the calls the restart cut off — appended to
+  `history` as the step that made them would have appended them. The loop then
+  runs its next step over `history` and that result.
+
+  Nothing is asked of the model before the user has decided: the step that made
+  these calls already has its answer. The options are `run/3`'s.
+  """
+  @spec resume(pid(), [Message.t()], [Message.block()], keyword()) :: result()
+  def resume(session, history, calls, opts \\ []) do
+    # SESS-45: as for a loop a turn starts, the session's death ends this one.
+    own(session)
+
+    ctx = context(session, opts)
+
+    # LOOP-1, PROJ-15: the skills and their tools are resolved now, as a step
+    # resolves them, so a reloaded skill's tool is the one that runs.
+    skills = Elia.Skills.resolve(ctx.skills, ctx.project)
+    tools = Map.new(Elia.Skills.tools(skills), &{&1.name, &1})
+
+    # WD-10: the working directory every call of this step resolves against, read
+    # as a step reads it.
+    ctx = %{ctx | tool_ctx: Map.put(ctx.tool_ctx, :cwd, step_cwd(ctx))}
+
+    # LOOP-10, LOOP-21, TIME-3: the calls run as a step's do — the ones the user
+    # decides on first, then the questions, then the tools themselves.
+    {results, waits} = run_tools(ctx, tools, calls, nil)
+    {results, ctx} = note_repeats(ctx, calls, results)
+    tool_message = %Message{role: :tool, content: results}
+
+    append(ctx, tool_message)
+
+    # LOOP-19, RESUME-11: the step carries on with the count started over, as a
+    # turn a pause released does. LOOP-20: what it waited for the user doesn't
+    # count against the turn's wall-clock budget, as for a step the loop ran.
+    step(
+      %{ctx | approved_ms: ctx.approved_ms + waits.approval_ms + waits.answer_ms},
+      history ++ [tool_message],
+      1
+    )
+  end
+
+  # The context a loop runs with, from its options: what a turn's first step and
+  # the step a restored wait carries on from both need (RESUME-9, RESUME-10).
+  defp context(session, opts) do
     workspace = Keyword.get(opts, :workspace, Elia.Workspace.root())
     project = Keyword.get(opts, :project)
 
-    ctx = %{
+    %{
       session: session,
       # TIME-2: what identifies the turn a step's record belongs to.
       turn_id: opts[:turn_id],
@@ -153,8 +204,6 @@ defmodule Elia.Agent.Loop do
       },
       llm_opts: Keyword.get(opts, :llm, %{})
     }
-
-    step(ctx, history, 1)
   end
 
   # LOOP-3, LOOP-19, LOOP-20, LOOP-22, LOOP-25: the limits are checked at the

@@ -683,6 +683,15 @@ defmodule Elia.StoreTest do
     :ok = Store.save(id, [Message.user("hi")], turn: resumed)
     assert Store.load_turn(id) == resumed
 
+    # STORE-30, RESUME-9: so does a turn whose step waits for the user, and a
+    # record that names no such key is read as a turn that was not waiting —
+    # which is how a chat saved before the key existed is read.
+    refute Map.has_key?(Store.load_turn(id), :awaiting)
+
+    waiting = Map.put(turn, :awaiting, true)
+    :ok = Store.save(id, [Message.user("hi")], turn: waiting)
+    assert Store.load_turn(id) == waiting
+
     assert Store.load_turn("missing-chat") == nil
     assert Store.load_turn("../bad") == nil
   end

@@ -29,6 +29,11 @@ Read this before writing or changing tests. Tests live in `test/elia/` (core) an
   start it before the sessions you drive: a call from a session that was already
   running is refused, which is what keeps a session another test leaked from
   taking a turn you scripted.
+- A new chat auto-approves every tool that can need approval (APPR-14), so a
+  test that wants a call to wait for the user turns that off for the tool first
+  — `:ok = Agent.set_auto_approve(id, "shell", false)` (APPR-8) — or the call
+  runs and the `:awaiting_approval` status never comes. `shell` is the
+  exception: a command is `{:required, :always}` (APPR-19), so it always asks.
 - A test that runs the boot scan (`Elia.Agent.Resumer.resume_interrupted/0`)
   points the store at a scratch directory of its own (SUITE-10,
   `test/elia/auto_resume_test.exs`): the scan reads every saved chat, so against
