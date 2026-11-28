@@ -40,7 +40,7 @@ values a save can carry, deleting a chat, and the two tables themselves.
   | `effort` | `"low"`, `"medium"` or `"high"` | when the chat has a reasoning effort of its own (STORE-37, LLM-39) | yes — the configured default is not written (LLM-38) |
   | `title` | a string | when the chat's own title isn't blank (STORE-32, TITLE-1) | yes — a blank or missing title is not written (STORE-32) |
   | `title_by` | the string `"user"` | only when the chat's title was set by hand (STORE-55, TITLE-9) | yes — a title the model set, and a title derived from the first message (STORE-7), are not written (STORE-55) |
-  | `turn` | a map: the turn's `id` and `started_at`, and `resumed: true` for a turn an automatic resume started (STORE-30, RESUME-5) | while a turn is in flight | yes — the turn's end takes the entry off the file (STORE-30) |
+  | `turn` | a map: the turn's `id` and `started_at`, `resumed: true` for a turn an automatic resume started (STORE-30, RESUME-5), and `awaiting: true` while its step waits for the user (RESUME-9) | while a turn is in flight | yes — the turn's end takes the entry off the file (STORE-30) |
   | `done` | `true` | only when the chat is marked done (STORE-34) | yes — a chat is open by default (STORE-34) |
   | `cwd` | an absolute path (a string) | when the chat's working directory isn't its workspace root (STORE-46, WD-7) | yes — a chat working in its workspace root carries no entry (STORE-46) |
 
@@ -293,11 +293,13 @@ values a save can carry, deleting a chat, and the two tables themselves.
   changes no older key's meaning: a chat saved before it reads as one whose
   title was not set by hand, exactly as it did (TITLE-9).
 - **STORE-30** `save/3` takes `turn:` (a map with the turn's `id` and
-  `started_at`, and `resumed: true` for a turn an automatic resume started,
-  RESUME-5) and stores it as `turn`; a save that doesn't give one writes no
+  `started_at`, `resumed: true` for a turn an automatic resume started,
+  RESUME-5, and `awaiting: true` while its step waits for the user, RESUME-9)
+  and stores it as `turn`; a save that doesn't give one writes no
   `turn` entry, so the key is gone from the file as soon as the turn ends
   (INTR-1). `load_turn/1` returns it, or `nil` when the chat is missing,
-  unreadable, corrupt or has none (INTR-2).
+  unreadable, corrupt or has none (INTR-2). A record that names no `awaiting`
+  key reads as a turn that was not waiting for the user (RESUME-9).
 - **STORE-34** `save/3` takes `done:` (a boolean) and stores it as `done: true`
   only when it is `true`, so reopening a chat drops the entry from the file
   (DONE-1, DONE-9); `load_done/1` returns `false` when the chat is missing,

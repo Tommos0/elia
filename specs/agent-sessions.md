@@ -166,7 +166,9 @@ the chat changed again and a later shutdown saved nothing.
   is an assistant message whose tool calls have no results (the app stopped
   while they ran), the calls are closed with an error result ("The app
   restarted while this tool was running.") and the history is saved, as in
-  SESS-12, so the chat can go on (SUBTASK-20).
+  SESS-12, so the chat can go on (SUBTASK-20). A call the chat's record says the
+  turn was waiting for the user with is not one of them: it comes back with the
+  turn (RESUME-9).
 - **SESS-22** Stopping a running turn (SESS-8) first stops the turns of this
   chat's own running sub-tasks (SUBTASK-17): every child of this chat whose chat
   isn't marked done (`Elia.Store.children/1`, STORE-18, SUBTASK-34) that is

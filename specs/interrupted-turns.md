@@ -48,7 +48,9 @@ session for that chat is running (INTR-2).
   Tool calls the turn left unanswered are closed first (SESS-21), and a chat
   with no such record is left untouched. A session that resumes the turn
   instead (RESUME-2) closes the same calls and writes the notice of its own
-  (RESUME-3).
+  (RESUME-3). A turn that was waiting for the user is neither: no notice is
+  written and nothing is closed, and the turn comes back waiting for them
+  (RESUME-9, RESUME-10).
 
 - **INTR-4** A sub-task chat (SUBTASK-1) whose turn was cut short gets the same
   notice in its own transcript, and it is listed as `interrupted` like any chat

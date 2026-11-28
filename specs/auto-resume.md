@@ -1,6 +1,6 @@
 # Auto resume
 
-Status: Implemented
+Status: Draft
 
 A turn runs in the chat's session process (SESS-1), and a restart kills it: the
 session and the turn's task are gone, the chat is left with the messages the
@@ -32,7 +32,11 @@ one (RESUME-5): a resume whose own work takes the server down therefore ends as
 a note in the transcript rather than as a restart loop (RESTART-1, RESTART-4),
 and the user's next message — the recovery interrupted turns always had — is
 still how such a chat carries on. A chat that was waiting for the user is not
-resumed either: one paused at a limit (RESUME-8) was asking them to decide.
+resumed either, and it is not left with a note telling it to carry on: the turn
+comes back waiting for them — the calls it was waiting on are put to them again
+(RESUME-9) and a turn that had paused at a limit is paused still (RESUME-10) —
+and what they decide is what the turn then does (RESUME-11). A restart cannot
+answer for the user, so the wait is the one thing it carries across.
 
 ## Requirements
 
@@ -50,10 +54,11 @@ resumed either: one paused at a limit (RESUME-8) was asking them to decide.
 - **RESUME-2** The decision is the session's, not the boot scan's: a session
   starting for a chat whose saved record holds a `turn` (STORE-30, INTR-2)
   resumes that turn (RESUME-3) instead of only announcing it, unless RESUME-5 to
-  RESUME-8 say otherwise — the record saying the turn was already resumed,
-  automatic resume being switched off, or the turn having been paused at a
-  limit. A page opening a chat and a boot scan that got there first therefore do
-  the same thing: which of them started the session makes no difference.
+  RESUME-10 say otherwise — the record saying the turn was already resumed,
+  automatic resume being switched off, the turn having been paused at a limit
+  (RESUME-10), or its step having been waiting for the user (RESUME-9). A page
+  opening a chat and a boot scan that got there first therefore do the same
+  thing: which of them started the session makes no difference.
 
 - **RESUME-3** A resumed turn carries on from the history the chat already
   holds, with no new user message: the session closes the tool calls the restart
@@ -88,7 +93,9 @@ resumed either: one paused at a limit (RESUME-8) was asking them to decide.
   off, no session is started for an interrupted chat at boot (RESUME-1) and a
   session starting for one writes INTR-3's notice instead of resuming it
   (RESUME-2, RESUME-3): a chat a restart cut short is then exactly what INTR-2
-  and INTR-3 describe.
+  and INTR-3 describe — except a turn that was waiting for the user, which comes
+  back waiting for them whatever this is (RESUME-9, RESUME-10), since nothing of
+  it runs by itself.
 
 - **RESUME-7** A sub-task chat (SUBTASK-1) is resumed like any other, and
   nothing has to be put back first: a child is a child because its saved chat
@@ -102,10 +109,42 @@ resumed either: one paused at a limit (RESUME-8) was asking them to decide.
 - **RESUME-8** A chat whose turn had paused at a limit when the restart came
   (SESS-27, LOOP-19) is not resumed: it was waiting for the user's decision, and
   its history still ends with the pause's own message (LIMIT-10). A session
-  starting for it writes INTR-3's notice instead of carrying the turn on — for a
-  sub-task chat too, whose parent's `await_task` then answers as SUBTASK-20 says
-  (SUBTASK-27) — so the decision stays the user's and their next message starts a
-  new turn (SESS-3).
+  starting for it comes back paused instead, with the message and the decision
+  the turn had (RESUME-10), and nothing carries the turn on without the user.
+
+- **RESUME-9** A turn whose step was waiting for the user when the restart came —
+  an approval (APPR-3) or an answer (ASK-3) it had put to them — is not resumed
+  and is not closed with INTR-3's notice either: a session starting for the chat
+  puts those calls to the user again, in the state they were in, and the turn is
+  `:awaiting_approval` or `:awaiting_input` (SESS-4) as it was. What the user
+  decides — each call approved or denied (APPR-4, APPR-6), each question answered
+  (ASK-4) — is what the turn then does (RESUME-11), and no model call and no tool
+  runs before they decide. A chat saved before this feature carries no such
+  record, so its calls are the ones SESS-21 closes, and so is a call the app
+  stopped in the middle of: it was running, not waiting.
+
+- **RESUME-10** A turn that had paused at a limit when the restart came
+  (SESS-27, LOOP-19) comes back paused: the session's status is `:paused`, its
+  `snapshot/1` carries the pause's message and the page shows the banner and the
+  two buttons of UI-57 as it did before the restart, and its next message starts
+  a new turn as it did (RESUME-8). `Elia.Agent.resume/1` and
+  `Elia.Agent.fail_task/1` (SESS-27) work as they do on a pause that was never
+  interrupted: continuing carries the turn on from the history the chat holds,
+  with the step count, the wall-clock budget and the token total started over
+  (LOOP-19), and failing ends it with the limit's error (SESS-11, STOP-1) — the
+  same two answers, from the same pause, and the pause is not asked again.
+
+- **RESUME-11** What the user decides after a restart is the turn's own work: a
+  decision or an answer they give releases the turn (LOOP-21, APPR-5, ASK-6) and
+  it goes on in the same step sequence, over the history the chat already holds,
+  with no new user message and no INTR-3 notice (RESUME-3, RESUME-9), and the
+  results of the calls they decided on are the results of the calls the restart
+  cut off. Continuing a turn that came back paused (RESUME-10) carries it on the
+  same way. It is an ordinary turn from there — it says so in its chat (RESUME-4)
+  and reaches a limit, pauses or ends as one does (LOOP-19, STOP-1) — and a
+  restart that cuts it short leaves it a waiting turn again (RESUME-9,
+  RESUME-10), since RESUME-5's one-resume rule is about a turn an automatic
+  resume started.
 
 ## Configuration
 
@@ -123,6 +162,15 @@ This is backward compatible and needs no migration: a chat saved before this
 change has no such key and is read as a turn that was not resumed, and the key
 is dropped with the record as soon as the turn ends (INTR-1).
 
+The same record gains a second optional key, `awaiting: true`, written while the
+turn's step waits for the user — an approval (APPR-3) or an answer (ASK-3) — and
+cleared when the last of them arrives (APPR-5, ASK-6) or the turn ends (INTR-1).
+It is what tells a call the turn was waiting for the user with from one that was
+running when the app stopped, so a session starting for the chat puts the first
+kind to them again and closes the second (RESUME-9). It is backward compatible
+and needs no migration: a chat saved before this change has no such key, so its
+calls are the ones SESS-21 closes.
+
 ## Out of scope
 
 - A manual resume control — a button on a chat, or one that resumes every
@@ -130,9 +178,11 @@ is dropped with the record as soon as the turn ends (INTR-1).
   running (CONF-19): a chat that isn't resumed carries on with a message, as
   INTR-3 says.
 - Restoring what the restart took with the turn's process: a tool call the turn
-  had issued but never got a result for is closed as a failure (SESS-21), an
-  approval or a question the user had not answered is not put to them again, and
-  a pause is not restored (RESUME-8).
+  had issued and was running when the app stopped is closed as a failure
+  (SESS-21), with no retry and no partial result kept. A call the turn was
+  waiting for the user with, and a turn paused at a limit, are not restored this
+  way: they come back with the turn and the user's own decision (RESUME-9,
+  RESUME-10).
 - Reconnecting a parent's own wait: the `await_task` call the restart killed is
   closed as any open tool call is (SESS-21, SUBTASK-20) and the parent's resumed
   turn asks again if it wants to wait (SUBTASK-27) — the child's own chat being
@@ -144,8 +194,11 @@ is dropped with the record as soon as the turn ends (INTR-1).
 ## Implementation
 
 `Elia.Agent.Resumer` (the boot scan), `Elia.Agent.Session` (the record it
-reads, the resume and the notice), `Elia.Application.children/0` (the resumer),
-`Elia.Store` (`interrupted/0`, STORE-39).
+reads, the resume, the notice, the pending calls it rebuilds and the pause it
+restores, RESUME-9, RESUME-10, RESUME-11), `Elia.Agent.Loop` (the turn a
+decision releases, RESUME-11), `Elia.Application.children/0` (the resumer),
+`Elia.Store` (`interrupted/0`, STORE-39; the `turn` record's `awaiting` key,
+STORE-30).
 
 ## Tests
 
@@ -159,3 +212,6 @@ call, INTR-3, SESS-21), `test/elia/store_test.exs` (STORE-39, and the `resumed`
 key a resumed turn's record carries, STORE-30), `test/elia/tasks_test.exs` (a
 child resumed after a restart is still its parent's child and a parent's
 `await_task` on it still waits, RESUME-7).
+
+No test: RESUME-9, RESUME-10, RESUME-11 — the code is not written yet; the tests
+come with it and this line goes with them.
