@@ -653,6 +653,47 @@ defmodule EliaWeb.ChatBrowserTest do
     |> wait_for_input("")
   end
 
+  # FORK-3, UI-89: a fork taken at a user message puts that message's text in the
+  # new chat's box. The box is the browser's own — `localStorage`, one key per
+  # chat — so the text the server hands over with the navigation to the fork is
+  # the browser's to write, and a real one is the only place that is checked.
+  test "a fork at a message puts its text in the new chat's box (FORK-3)", %{conn: conn} do
+    id = Agent.new_id()
+
+    :ok =
+      Store.save(id, [
+        Message.user("the first question"),
+        %Message{role: :assistant, content: [Message.text("An answer.")]},
+        Message.user("fork me from here")
+      ])
+
+    # The fork this test makes, and the chat it came from, both deleted with it.
+    on_exit(fn ->
+      Agent.delete(id)
+      for chat <- forks_of("the first question"), do: Agent.delete(chat.id)
+    end)
+
+    conn = conn |> visit("/c/#{id}") |> connected() |> click("#fork-m2")
+
+    fork = forks_of("the first question") |> List.first()
+    assert fork
+
+    conn =
+      conn
+      |> assert_path("/c/#{fork.id}")
+      |> wait_for_input("fork me from here")
+
+    # FORK-3, UI-89: the text is the fork's own draft, where its box reads it —
+    # and the chat it was forked from has no draft of its own from this.
+    assert draft(conn, "elia:draft:#{fork.id}") == "fork me from here"
+    assert draft(conn, "elia:draft:#{id}") == nil
+  end
+
+  # FORK-9: the chats holding the conversation of a browser test, should a fork
+  # of one have been made (its id and its title are its own, its messages a
+  # copy).
+  defp forks_of(opening), do: Store.list(100) |> Enum.filter(&(&1.description == opening))
+
   # UI-98: a multi-line command's card is collapsed in a real browser, and the
   # whole command is one press away — the press is `<details>`'s own, which no
   # LiveView test makes.

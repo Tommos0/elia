@@ -304,13 +304,22 @@ defmodule EliaWeb.ChatLive do
                     <.item item={item} jail={@jail} links={@links} />
                   </div>
                   <%!-- MSGAT-5, MSGAT-7: when this item was added, in relative
-                  form, under it — with the request annotation it may carry. --%>
+                  form, under it — with the request annotation it may carry and,
+                  for the message a fork is taken at, FORK-1's control. --%>
                   <div
-                    :if={Map.get(item, :at) || (!@compact_view && Map.get(item, :request_status))}
+                    :if={
+                      Map.get(item, :at) || (!@compact_view && Map.get(item, :request_status)) ||
+                        fork_index(item)
+                    }
                     class={["mt-1 flex items-center gap-2", item.kind == :user && "justify-end"]}
                   >
                     <.item_time id={"at-#{item.id}"} at={Map.get(item, :at)} now={@now} />
                     <.item_meta :if={!@compact_view and Map.get(item, :request_status)} item={item} />
+                    <.fork_button
+                      :if={fork_index(item)}
+                      id={"fork-#{item.id}"}
+                      index={fork_index(item)}
+                    />
                   </div>
                 </div>
               </div>
@@ -666,7 +675,10 @@ defmodule EliaWeb.ChatLive do
         // the page. The draft is the browser's own, keyed by the chat
         // (`data-draft-key`), so a chat reopened later, in this tab or another,
         // finds its half-written message where it was left, and nothing of it
-        // reaches the server or the saved chat.
+        // reaches the server or the saved chat. FORK-3: a fork taken at a user
+        // message puts that message's text in the fork's box the same way — the
+        // server hands it over as the fork's own draft, before the page follows
+        // the navigation to it, so the box is the one that reads it.
         export default {
           mounted() {
             const resize = () => {
@@ -685,6 +697,16 @@ defmodule EliaWeb.ChatLive do
                 this.el.form.requestSubmit()
               }
             })
+            // FORK-3, UI-89: a fork's message text arrives with the
+            // navigation to the fork, so it is written under the key that
+            // chat's box reads before this page goes.
+            this.handleEvent("chat:fork", ({id, draft}) => {
+              if (!id || !draft) return
+              try {
+                localStorage.setItem(`elia:draft:${id}`, draft)
+              } catch (_e) {}
+            })
+
             // UI-23: the message went, so the draft goes with it.
             this.handleEvent("chat:clear", () => {
               this.el.value = ""
@@ -1942,6 +1964,28 @@ defmodule EliaWeb.ChatLive do
 
   defp item_time(assigns), do: ~H""
 
+  attr :id, :string, required: true
+  attr :index, :integer, required: true
+
+  # FORK-1, FORK-8: the control a message carries, in the line under it: it
+  # forks the chat at that message, which opens the fork (FORK-8). One per
+  # message, and none on a tool call.
+  defp fork_button(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id={@id}
+      phx-click="fork"
+      phx-value-index={@index}
+      title="Fork this chat from here"
+      class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-base-content/40 transition hover:bg-base-200 hover:text-base-content"
+    >
+      <.icon name="hero-arrow-turn-up-right" class="size-3.5" />
+      <span>Fork</span>
+    </button>
+    """
+  end
+
   attr :item, :map, required: true
 
   # COMPACT-25: what the model was sent of this item. The
@@ -2051,6 +2095,27 @@ defmodule EliaWeb.ChatLive do
   # it was sent, or got only part of (truncated), is not. The wrapper's
   # `data-request-status` and the note (UI-51) come from this one rule.
   defp pruned?(item), do: request_status(item) in [:elided, :summarized]
+
+  # FORK-1: the message a fork is taken at, when this item is the one that
+  # carries the control — a user message, or the last text block of a reply. A
+  # tool card carries none, and neither does a message the harness wrote.
+  defp fork_index(item), do: Map.get(item, :fork_index)
+
+  # FORK-1: the index of the last block of a message that has text in it, so the
+  # control goes on the block a reply ends with.
+  defp last_text_block(content) do
+    content
+    |> Enum.with_index()
+    |> Enum.filter(fn
+      {%{type: :text, text: text}, _i} -> text != ""
+      _other -> false
+    end)
+    |> List.last()
+    |> case do
+      {_block, i} -> i
+      nil -> nil
+    end
+  end
 
   defp request_status(%{request_status: :summarized}), do: :summarized
   defp request_status(%{block_status: :elided}), do: :elided
@@ -2252,6 +2317,33 @@ defmodule EliaWeb.ChatLive do
       {index, ""} ->
         Agent.set_pin(socket.assigns.session_id, index, nil, params["on"] in [true, "true"])
         {:noreply, socket}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  # FORK-1, FORK-8, FORK-9: the control on a message forks the chat there and
+  # opens the fork, and a message a chat does not fork at is refused with what
+  # is wrong with it. FORK-3: the message's text goes to the fork's box with the
+  # navigation — as that chat's own browser draft (UI-89), which the composer's
+  # hook writes before the page follows the redirect, since the box is the
+  # browser's and nothing of a draft reaches a saved chat.
+  def handle_event("fork", %{"index" => index}, socket) when is_binary(index) do
+    case Integer.parse(index) do
+      {index, ""} ->
+        case Elia.Fork.create(socket.assigns.session_id, index) do
+          {:ok, fork} ->
+            socket =
+              socket
+              |> push_event("chat:fork", %{id: fork.id, draft: fork.draft})
+              |> push_navigate(to: ~p"/c/#{fork.id}")
+
+            {:noreply, socket}
+
+          {:error, message} ->
+            {:noreply, put_flash(socket, :error, message)}
+        end
 
       _ ->
         {:noreply, socket}
@@ -2912,6 +3004,9 @@ defmodule EliaWeb.ChatLive do
         text: Message.user_text(message),
         attachments: Message.attachments(message),
         index: index,
+        # FORK-1, FORK-3: the message a fork taken here is taken before, so its
+        # text is the fork's own to put in its box.
+        fork_index: index,
         at: Message.at(message)
       },
       status
@@ -2963,6 +3058,11 @@ defmodule EliaWeb.ChatLive do
          index,
          status
        ) do
+    # FORK-1: one control per message, so it goes on the last of the message's
+    # text blocks — a reply written in several of them is one message a fork is
+    # taken at.
+    fork_at = last_text_block(content)
+
     content
     |> Enum.with_index()
     |> Enum.reduce(socket, fn
@@ -2975,6 +3075,9 @@ defmodule EliaWeb.ChatLive do
             text: text,
             index: index,
             block: i,
+            # FORK-1, FORK-3: a fork taken here copies the conversation through
+            # this reply and leaves the fork's box empty.
+            fork_index: if(i == fork_at, do: index),
             at: Message.at(message)
           },
           status,

@@ -120,6 +120,7 @@ it.
 | [Chat UI](chat-ui.md) | `UI` | LiveView chat: transcript, Markdown, streaming, approvals, chat list |
 | [Chat titles](chat-titles.md) | `TITLE` | A chat's own title, set by the agent's `set_title` tool; the first-message derivation stays as the fallback |
 | [Chat done](chat-done.md) | `DONE` | A chat can be marked done (with it in the saved chat), shown as its status and skipped by the chat list's resume; a message reopens it |
+| [Chat forks](chat-forks.md) | `FORK` | A chat forks at a message into a new saved chat holding a copy of the conversation up to it, with the original left untouched and the fork open, in the same project, with the original's settings and a title marked as a fork |
 | [Image viewer](image-viewer.md) | `IMG` | An image in the transcript opens over the chat, closable by its own button or the back button, never in a new tab |
 | [Image input](image-input.md) | `VISION` | A picture reaches a model that accepts images as the picture itself when the agent looks at one — a call that records it on its result, read from the chat's workspace — so an upload is only a path, and one that can't see pictures is asked what it is asked today |
 | [Chat settings](chat-settings.md) | `CSET` | The per-chat settings page: model, auto-approval, jail, limits and compaction options, and the agent's own `get_chat_settings` tool, which reads them |

@@ -287,6 +287,11 @@ or about which tool call ate the time — therefore needs the unjailed `elixir`
 read above, because the `.timing` files are out of a jailed command's reach
 (ISOL-6), or a spec change to TIME-13/TIME-15.
 
+## Forking a chat
+
+- A fork's history is copied from the original's *session snapshot* (`Agent.snapshot/1`), not from its file: the file lags a turn by up to `@save_interval`, and a chat resumed after a restart is not saved again until its next turn, so reading `.elia/sessions/<id>.term` would fork a history the chat is not showing (`specs/chat-forks.md`, FORK-2). Nothing else about a fork is special — it is an ordinary saved chat (`Elia.Fork`).
+- FORK-3's message text reaches the fork's composer through the browser, not the server: the `fork` event pushes `chat:fork` (`%{id, draft}`) and then navigates, and the composer's colocated hook writes `localStorage["elia:draft:<id>"]` — the box's own draft (UI-89) — before the page follows the redirect. LiveView delivers a pushed event with the redirect (`events` on the `live_redirect` reply), so the write lands first; a test of it therefore needs a real browser (`test/elia_web/browser/chat_browser_test.exs`), and a LiveView test can only assert the push (`assert_push_event/3`).
+
 ## Measuring search cost
 
 A search's cost is decided by the shape of an index entry, so measure it rather
