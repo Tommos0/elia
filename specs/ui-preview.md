@@ -156,7 +156,9 @@ live tree's saved chats are never touched.
   ordinary saved chat with a fixed id (`preview-parent`) and a title of its own,
   and two such chats name it as the parent in the metadata `spawn_task` writes
   (STORE-16, STORE-17), each with a fixed id (`preview-task-1`,
-  `preview-task-2`) and a title of its own. The parent is saved after the chats
+  `preview-task-2`) and a title of its own. The parent's transcript holds an
+  `await_task` call (SUBTASK-27) naming the first of them, so the picture shows
+  the link that call's card carries (UI-114). The parent is saved after the chats
   of PREVIEW-16 and before the sample chat, so a picture of its page —
   `@subtasks`, the path `/c/preview-parent` — has it near the top of the list,
   with its dropdown closed under it (UI-112), while the sample chat stays the

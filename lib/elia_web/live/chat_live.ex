@@ -301,7 +301,7 @@ defmodule EliaWeb.ChatLive do
                     class={["transition-opacity", pruned?(item) && "opacity-40 hover:opacity-100"]}
                     data-pruned={to_string(pruned?(item))}
                   >
-                    <.item item={item} jail={@jail} links={@links} />
+                    <.item item={item} jail={@jail} links={@links} chats={@chat_list.chats} />
                   </div>
                   <%!-- MSGAT-5, MSGAT-7: when this item was added, in relative
                   form, under it — with the request annotation it may carry and,
@@ -1588,6 +1588,9 @@ defmodule EliaWeb.ChatLive do
   attr :jail, :boolean, default: true
   # FLINK-1, FLINK-5: where this chat's mentions resolve.
   attr :links, :map, default: nil
+  # UI-114: the chats the page's list holds, for the title an `await_task`
+  # card's link is labelled with.
+  attr :chats, :list, default: []
 
   defp item(%{item: %{kind: :user}} = assigns) do
     ~H"""
@@ -1675,6 +1678,9 @@ defmodule EliaWeb.ChatLive do
   defp item(%{item: %{kind: :tool}} = assigns) do
     # FLINK-4: resolved once per render — the path a card links, if any.
     assigns = assign(assigns, tool_link: EliaWeb.FileLinks.card_url(assigns.links, assigns.item))
+    # UI-114: the child an `await_task` call waits for, as the link its card
+    # carries, or nil.
+    assigns = assign(assigns, subtask: subtask_link(assigns))
     assigns = assign(assigns, snapshot: snapshot_view(assigns.item))
     assigns = assign(assigns, picture: picture_view(assigns.links, assigns.item))
 
@@ -1695,8 +1701,9 @@ defmodule EliaWeb.ChatLive do
       <%!-- UI-83: a question is prose, so its card's text wraps; every other
       card keeps the sideways scroll that keeps a command's columns readable.
       FLINK-4: a card whose input has a `path` links it — `cd` is the tool that
-      has one — when the Files page could show it (FLINK-5); every other card's
-      summary is text, as before. --%>
+      has one — when the Files page could show it (FLINK-5); UI-114: an
+      `await_task` card's summary is the chat it waits for, as a link; every
+      other card's summary is text, as before. --%>
       <%!-- UI-98, UI-99: a `shell` command that runs over more than one line is
       collapsed to its first line, one press away from the whole thing, and open
       while the call waits for approval, so what is approved is readable. --%>
@@ -1735,7 +1742,13 @@ defmodule EliaWeb.ChatLive do
         id={"tool-path-#{@item.call_id}"}
         href={@tool_link}
         class="underline decoration-dotted underline-offset-2 transition hover:decoration-solid"
-      >{tool_summary(@item)}</a><span :if={is_nil(@tool_link)}>{tool_summary(@item)}</span></pre>
+      >{tool_summary(@item)}</a><a
+        :if={@subtask}
+        id={"subtask-link-#{@item.call_id}"}
+        href={@subtask.url}
+        title="Open the sub-task chat"
+        class="underline decoration-dotted underline-offset-2 transition hover:decoration-solid"
+      >{@subtask.label}</a><span :if={is_nil(@tool_link) and is_nil(@subtask)}>{tool_summary(@item)}</span></pre>
       <%!-- VISION-16: a call that looked at a picture (VISION-12) shows the
       picture itself, served from the chat's own workspace, and a press opens it
       in the viewer like any other picture of the transcript (IMG-1). The
@@ -2194,6 +2207,29 @@ defmodule EliaWeb.ChatLive do
   defp tool_summary(%{input: %{"path" => path}}), do: path
   defp tool_summary(%{input: input}) when input == %{}, do: "(no input)"
   defp tool_summary(%{input: input}), do: Jason.encode!(input, pretty: true)
+
+  # UI-114: the child an `await_task` call waits for (SUBTASK-27), as the link
+  # its card's summary carries — or nil for a call that names no chat (STORE-4),
+  # whose card keeps the summary UI-15 gives every other call.
+  defp subtask_link(assigns) do
+    with %{name: "await_task", input: %{"task_id" => id}} <- assigns.item,
+         true <- is_binary(id) and Elia.Store.valid_id?(id) do
+      %{url: "/c/#{id}", label: subtask_label(assigns, id)}
+    else
+      _none -> nil
+    end
+  end
+
+  # UI-114: the awaited chat's own title as the page's chat list has it (UI-45,
+  # STORE-33), or its id when the list does not hold it.
+  defp subtask_label(assigns, id) do
+    chats = assigns |> Map.get(:chats, []) |> List.wrap()
+
+    case Enum.find(chats, &(Map.get(&1, :id) == id)) do
+      %{title: title} when is_binary(title) and title != "" -> title
+      _none -> id
+    end
+  end
 
   # UI-98: a `shell` command that runs over more than one line is shown by its
   # first line, with the whole thing one press away, so a heredoc doesn't fill

@@ -282,6 +282,18 @@ picture of a `<details>` that is shut is taken by temporarily rendering it
 `open` for the run and reverting that edit afterwards, which `git status
 --porcelain` in the worktree then says nothing about.
 
+A preview seeds its sample chats through the app's own persistence, so a change
+to `Elia.Preview`'s sample data is a change to saved chats: a
+`Message.tool_result/2` is a *block*, not a message, and one saved bare makes
+`Store.save` log "isn't a chat" and read that chat as empty (STORE-49) — it goes
+inside a `%Message{role: :tool, content: [...]}`, as the sample chat's own
+results do.
+
+A preview's data is the workspace's own `.elia`, and it outlives the run: a
+second preview in the same workspace whose first run left a chat mid-turn fails
+in `Elia.Preview.start_question/0` with `{:error, :busy}` (the saved turn is
+resumed as running), so `rm -rf .elia` in the workspace and run it again.
+
 The preview runs the test env, where the host's jail is off, so `Elia.Net`
 falls back to unrestricted (NET-1, NET-25) and the settings page's Network
 section shows its "this host can't limit a chat's network" state rather than the

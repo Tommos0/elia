@@ -281,8 +281,40 @@ defmodule Elia.Preview do
   # top of the list while the sample chat stays its newest (PREVIEW-16).
   defp seed_subtasks do
     with :ok <- seed_tasks(@subtasks) do
-      Store.save(@subtasks_id, [Message.user("Plan the release.")], title: @subtasks_title)
+      Store.save(@subtasks_id, subtasks_messages(), title: @subtasks_title)
     end
+  end
+
+  # PREVIEW-18, UI-114: the chat waits for one of the children it started, so a
+  # picture of its page shows the chat its card links to.
+  defp subtasks_messages do
+    [{child, _title} | _rest] = @subtasks
+
+    [
+      Message.user("Plan the release."),
+      %Message{
+        role: :assistant,
+        content: [
+          %{
+            type: :tool_call,
+            id: "call-preview-await",
+            name: "await_task",
+            input: %{"task_id" => child}
+          }
+        ]
+      },
+      %Message{
+        role: :tool,
+        content: [
+          # SUBTASK-9: the result such a call returns, so its card reads as the
+          # finished call it is rather than as one that failed.
+          Message.tool_result(
+            "call-preview-await",
+            ~s({"task_id":"#{child}","summary":"The notes are written and committed."})
+          )
+        ]
+      }
+    ]
   end
 
   defp seed_tasks(tasks) do

@@ -16,12 +16,12 @@ defmodule EliaWeb.TaskUITest do
 
   @input %{"title" => "Add the file", "brief" => "Create child.txt.\nCommit it."}
 
-  defp save_parent(parent, input \\ @input, call_id \\ "s1") do
+  defp save_parent(parent, input \\ @input, call_id \\ "s1", name \\ "spawn_task") do
     on_exit(fn -> Store.delete(parent) end)
 
     Store.save(parent, [
       Message.user("delegate this"),
-      FakeLLM.assistant([FakeLLM.tool_call(call_id, "spawn_task", input)])
+      FakeLLM.assistant([FakeLLM.tool_call(call_id, name, input)])
     ])
   end
 
@@ -94,6 +94,48 @@ defmodule EliaWeb.TaskUITest do
     topic_send(parent, {:tool_status, "s1", :awaiting_approval})
     assert has_element?(view, "#task-brief-s1[open]")
     assert has_element?(view, "#approve-s1")
+  end
+
+  # UI-114
+  test "an await_task call links the chat it waits for", %{
+    conn: conn,
+    parent: parent,
+    child: child
+  } do
+    save_child(child, parent)
+    save_parent(parent, %{"task_id" => child}, "a1", "await_task")
+    {:ok, view, _html} = live(conn, ~p"/c/#{parent}")
+
+    # The label is the awaited chat's own title, as the list has it (UI-45).
+    assert has_element?(view, "#subtask-link-a1[href='/c/#{child}']", "Add the file")
+    assert has_element?(view, "#subtask-link-a1[title='Open the sub-task chat']")
+    # UI-15: the call's input is not drawn as JSON behind the link.
+    refute has_element?(view, "#transcript", "task_id")
+  end
+
+  # UI-114: a chat the page's list does not hold is linked by its id, and a
+  # `task_id` that is no chat id at all keeps the summary UI-15 gives every
+  # other call.
+  test "an await_task call links the id when the list does not hold it", %{
+    conn: conn,
+    parent: parent
+  } do
+    unknown = Agent.new_id()
+    on_exit(fn -> Store.delete(parent) end)
+
+    Store.save(parent, [
+      Message.user("delegate this"),
+      FakeLLM.assistant([
+        FakeLLM.tool_call("a1", "await_task", %{"task_id" => unknown}),
+        FakeLLM.tool_call("a2", "await_task", %{"task_id" => "not an id"})
+      ])
+    ])
+
+    {:ok, view, _html} = live(conn, ~p"/c/#{parent}")
+
+    assert has_element?(view, "#subtask-link-a1[href='/c/#{unknown}']", unknown)
+    refute has_element?(view, "#subtask-link-a2")
+    assert has_element?(view, "#transcript", "not an id")
   end
 
   # UI-44 (retired), SUBTASK-2: a child started while the page is open shows up

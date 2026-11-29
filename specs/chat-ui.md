@@ -750,6 +750,13 @@ with `list_chats` (HIST-2).
   text lists its children with `list_chats` (HIST-2, HIST-3), and its chat is
   opened from the sidebar like any chat (UI-45). The events the card followed
   (SESS-19, SESS-35) still refresh the sidebar (UI-49).
+- **UI-114** An `await_task` call (SUBTASK-27) renders as a tool call (UI-15)
+  whose summary is a link to the chat it waits for (`#subtask-link-<call_id>`,
+  `/c/<task_id>`): the label is that chat's own title as the page's chat list
+  has it (UI-45, STORE-33), or the `task_id` when the list does not hold it, and
+  the link's `title` says it opens the sub-task. The rest of the card is
+  unchanged — the child's status is not drawn on it (UI-44) — and a `task_id`
+  that is no chat id (STORE-4) leaves the summary UI-15 gives every other call.
 - **UI-45** The sidebar nests a sub-task chat under the chat that spawned it
   (STORE-17), indented and ordered by start time (oldest first), inside the
   collapsed dropdown its parent's row draws (UI-112). A sub-task whose parent
@@ -931,7 +938,7 @@ same pages (UI-85). The store itself is unchanged: a page is a prefix of
 - `test/elia_web/live/task_ui_test.exs` (the task card and its statuses, the
   nested rows and the collapsed dropdown they sit behind, with its count, the
   header, the pause banner — UI-43 to UI-49, UI-57 to UI-59, UI-64, UI-112 to
-  UI-113).
+  UI-113, UI-114).
 - `test/elia_web/live/user_input_test.exs` (the question card and the
   indicators, the collapsible output, the card in the Focus view — UI-15, UI-16,
   UI-44, UI-61, UI-62, UI-75, UI-76, UI-83).

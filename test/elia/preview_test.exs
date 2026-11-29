@@ -315,6 +315,18 @@ defmodule Elia.PreviewTest do
         assert %{parent_id: ^parent} = Elia.Store.load_task(id)
       end
 
+      # UI-114: the parent's transcript waits for its first child, so a picture
+      # of its page shows the link that call's card carries.
+      calls =
+        for %{content: content} <- Elia.Store.load(parent),
+            %{type: :tool_call} = call <- content,
+            do: call
+
+      assert Enum.any?(
+               calls,
+               &(&1.name == "await_task" and &1.input == %{"task_id" => "preview-task-1"})
+             )
+
       # Near the top of the list — below the sample chat, which stays the newest
       # (PREVIEW-10, PREVIEW-16).
       assert Enum.find_index(listed, &(&1 == Preview.sample_id())) == 0
