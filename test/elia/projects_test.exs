@@ -561,6 +561,22 @@ defmodule Elia.ProjectsTest do
     assert [%{id: "harness"}, project] = Projects.list()
     assert project.jail_dirs == []
     assert Projects.jail_dirs(project) == []
+
+    # PROJ-60: an entry a hand-edited file wrote as a relative path names
+    # nothing, so it is dropped rather than bound against the jail's own
+    # directory.
+    write_registry([
+      %{id: "harness"},
+      %{
+        id: "oldproject1",
+        name: "Old",
+        folder: "/x",
+        jail_dirs: [%{path: "relative/dir", ro: false}, %{path: "/srv/kept", ro: true}]
+      }
+    ])
+
+    assert [%{id: "harness"}, project] = Projects.list()
+    assert project.jail_dirs == [%{path: "/srv/kept", ro: true}]
   end
 
   # PROJ-49, NET-10: a registry written before the field existed reads as a

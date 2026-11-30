@@ -2053,6 +2053,71 @@ defmodule Elia.AgentTest do
     id
   end
 
+  # ISOL-15, ISOL-34, SHELL-1, PROJ-60: the directories a project names reach
+  # the tools of a chat in that project — the whole way from the session's loop
+  # opts into the tool context and so into the jailed argv — so a `shell` call
+  # may read a file in one of them, and one the project does not name is still
+  # out of reach.
+  test "the directories a project names reach a chat's shell command" do
+    if Elia.Shell.available?() do
+      # The suite runs unjailed (config/test.exs); here the host allows the jail
+      # and the chat's own setting turns it on, as a real chat does (ISOL-1,
+      # ISOL-16).
+      previous = Application.get_env(:elia, Elia.Shell)
+      Application.put_env(:elia, Elia.Shell, Keyword.put(previous || [], :jail, true))
+      on_exit(fn -> Application.put_env(:elia, Elia.Shell, previous) end)
+
+      # Both directories are outside the chat's own workspace, so what a command
+      # reaches there shows what the jail bound and nothing else.
+      base = Path.dirname(Elia.Workspace.root())
+      tag = System.unique_integer([:positive])
+      named = Path.join(base, "elia-jail-named-#{tag}")
+      other = Path.join(base, "elia-jail-other-#{tag}")
+      File.mkdir_p!(named)
+      File.mkdir_p!(other)
+      File.write!(Path.join(named, "data.txt"), "in the named directory\n")
+      File.write!(Path.join(other, "secret.txt"), "not for this jail\n")
+      on_exit(fn -> File.rm_rf!(named) end)
+      on_exit(fn -> File.rm_rf!(other) end)
+
+      real = Elia.Workspace.real_location(named)
+      harness = Elia.Projects.harness()
+      on_exit(fn -> Elia.Projects.set_jail_dirs(harness, "") end)
+      assert {:ok, _} = Elia.Projects.set_jail_dirs(harness, "ro:#{named}")
+
+      FakeLLM.push(
+        FakeLLM.assistant([
+          FakeLLM.tool_call("c1", "shell", %{"command" => "cat #{real}/data.txt"}),
+          FakeLLM.tool_call("c2", "shell", %{"command" => "cat #{other}/secret.txt"})
+        ])
+      )
+
+      FakeLLM.push(FakeLLM.assistant([Message.text("Read it.")]))
+
+      id = start_project_session(Elia.Projects.harness(), jail: true)
+      :ok = Agent.send_message(id, "read the file")
+      await_status(id, :idle)
+
+      [_first, second] = FakeLLM.requests()
+
+      # ISOL-34, ISOL-15: the named directory is bound, so the command reads it…
+      assert tool_result(second, "c1") =~ "in the named directory"
+
+      # …and a directory the project does not name is not (ISOL-6) — the jail
+      # holds the workspace and what the project named, nothing else.
+      refute tool_result(second, "c2") =~ "not for this jail"
+    end
+  end
+
+  # The result of the `call_id` tool call in what the model was sent.
+  defp tool_result(request, call_id) do
+    request.messages
+    |> Enum.filter(&(&1.role == :tool))
+    |> Enum.flat_map(& &1.content)
+    |> Enum.find(&(&1.tool_call_id == call_id))
+    |> Map.fetch!(:content)
+  end
+
   # SECRET-6, SECRET-8, SECRET-10, SECRET-12: a project's secret never reaches
   # the model — not in the system prompt, not in what a command printed — while
   # the transcript keeps what the command actually printed.

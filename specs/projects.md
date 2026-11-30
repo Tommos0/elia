@@ -114,7 +114,9 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
 
 - **PROJ-60** A project stores the directories its chats' jails hold
   (`jail_dirs`, PROJ-1): each entry the absolute path of a directory and whether
-  it is read-only (ISOL-34). `Elia.Projects.jail_dirs/1` answers the list of a
+  it is read-only (ISOL-34). An entry that is not an absolute path — one a
+  hand-edited registry file holds — names nothing, so it is dropped where the
+  list is read rather than bound. `Elia.Projects.jail_dirs/1` answers the list of a
   project or of a project id, and the empty list for a project that names none.
   Elia's own project keeps its list in the settings database under a key of its
   own, as its colour and its allowlist are kept (PROJ-3, PROJ-44, PROJ-49).
@@ -123,7 +125,8 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
   whitespace trimmed, `~` expanded, and each line the path of a directory to bind
   read-write or, with `ro:` in front of it, read-only (ISOL-34). A path is stored
   as its real location (WS-5), which is the path the jail binds (ISOL-3) and the
-  one the field shows afterwards; a text whose every line is taken is
+  one the field shows afterwards; a path named twice is one entry, keeping the
+  form of the line it was named on first, and a text whose every line is taken is
   `{:ok, project}` with the stored list (PROJ-62).
 - **PROJ-62** A line that names no directory that exists, whose expanded path is
   not absolute, or whose real location (WS-5) is Elia's own data directory

@@ -193,6 +193,11 @@ defmodule Elia.Agent.Loop do
         # ISOL-15: the chat's jail setting, so a tool jails its call according
         # to the chat it runs in; nil (no chat) means the default, which is on.
         jail: opts[:jail],
+        # ISOL-34, PROJ-60: the directories the chat's project names, which a
+        # jailed call binds beside the workspace — the shell tool and a folder
+        # skill's script read this key, so it has to be carried here and not
+        # only in the loop opts.
+        jail_dirs: opts[:jail_dirs],
         # NET-1, NET-28: the chat's network setting as its turn began — its mode
         # and the entries its project's allowlist names — so a command or a
         # terminal is limited by what the chat it runs in allows.

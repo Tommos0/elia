@@ -54,8 +54,8 @@ genuinely needs the rest of the machine (ISOL-16).
   what ISOL-4 lists — `~/.mix`, the browser cache and the Playwright CLI — are
   never bound, so a credential store is absent whatever path it has, and no
   command can reach it by a path of its own choosing.
-- **ISOL-6** Only the workspace — and the directories its project names
-  (ISOL-34) — is bound, never the workspace's *parent*: a chat's own
+- **ISOL-6** What the workspace itself puts in the jail is that tree and never
+  its *parent*: a chat's own
   worktree — a directory inside the project's folder (DEPLOY-28) — is bound on
   its own, so the live tree around it, `.elia/sessions` and the other chats'
   worktrees aren't in the jail. When the workspace is the live tree itself
@@ -223,7 +223,8 @@ were (ISOL-4, ISOL-5).
   session (TERM-7, TERM-9) — and a call whose jail belongs to no project
   (ISOL-14) binds none of them.
 - **ISOL-35** A named directory the host no longer has is skipped, bound with
-  `--bind-try` (ISOL-3), and the command runs as it does without it: an entry
+  `--bind-try` — or `--ro-bind-try` where the entry says read-only (ISOL-3) —
+  and the command runs as it does without it: an entry
   whose directory has gone costs the command nothing and never keeps a jail from
   being built.
 - **ISOL-36** The named directories are bound after the workspace and before the
@@ -232,8 +233,10 @@ were (ISOL-4, ISOL-5).
   hides.
 - **ISOL-37** An entry changes what a jail holds and nothing else: a chat whose
   jail is off (ISOL-16) and a host that builds none (ISOL-20) run their commands
-  unjailed as they did, and approval (APPR), the working directory (WD) and the
-  workspace root (PROJ-12) are unchanged by it.
+  unjailed as they did, and approval (APPR), the workspace root (PROJ-12) and
+  which directory a chat may stand in are what they were — the last of these
+  only through the jail, since WD-14 asks the jail (ISOL-34) whether the chat
+  reaches a directory at all.
 
 ### One mount at a time
 

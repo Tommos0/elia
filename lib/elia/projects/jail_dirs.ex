@@ -43,15 +43,18 @@ defmodule Elia.Projects.JailDirs do
   def parse(_other), do: {:error, "a list of directories is expected"}
 
   @doc """
-  Stored entries as they are read back (PROJ-60): an entry of another shape is
-  dropped, so a list that was written wrongly names nothing rather than reaching
-  a jail.
+  Stored entries as they are read back (PROJ-60): an entry that is not the
+  absolute path of a directory is dropped, so a list a hand-edited file wrote
+  wrongly names nothing rather than reaching a jail.
   """
   @spec clean(term()) :: [entry()]
   def clean(entries) when is_list(entries) do
     Enum.flat_map(entries, fn
-      %{path: path, ro: ro} when is_binary(path) -> [%{path: path, ro: ro == true}]
-      _other -> []
+      %{path: path, ro: ro} when is_binary(path) ->
+        if String.starts_with?(path, "/"), do: [%{path: path, ro: ro == true}], else: []
+
+      _other ->
+        []
     end)
   end
 
