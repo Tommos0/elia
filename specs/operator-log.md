@@ -117,10 +117,12 @@ so the file is never committed, and a jailed command sees no part of it.
   that is not of the shape, a write that cannot be made, and clearing (OPLOG-2
   to OPLOG-9, OPLOG-14).
 - `test/elia/elia_api_test.exs` — a request that writes an entry for each of the
-  refusals and for a turn's answer, no token in any entry, and the answer of a
-  request whose turn outlasts the wait (OPLOG-3, OPLOG-4).
+  refusals and for a turn's answer, and no token in any entry (OPLOG-3,
+  OPLOG-4). The `504` of a turn that outlasts the two-minute wait is not tested:
+  the wait is a constant, so reaching it would take a test two minutes.
 - `test/elia_web/live/operator_live_test.exs` — the page, its count, an entry
-  written and answered live, clearing it, and the text input sending a command
-  (OPLOG-1, OPLOG-5, OPLOG-9 to OPLOG-12).
+  written and answered live, one read back without an answer, clearing it, and
+  the text input sending a command (OPLOG-1, OPLOG-5, OPLOG-9 to OPLOG-12,
+  OPLOG-14).
 - `test/elia_web/live/settings_live_test.exs` — the link to `/operator` from
   the Elia API section (OPLOG-13).

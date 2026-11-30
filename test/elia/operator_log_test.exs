@@ -151,6 +151,11 @@ defmodule Elia.OperatorLogTest do
     assert running.reply == nil
     assert answered.status == 200
     assert answered.reply == "yes"
+
+    # A new entry's id is not one a read-back entry holds: an answer can never
+    # land on the wrong entry.
+    held = Enum.map(OperatorLog.list(), & &1.id)
+    assert OperatorLog.record("after the restart", :api) not in held
   end
 
   # OPLOG-8

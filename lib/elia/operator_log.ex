@@ -128,28 +128,23 @@ defmodule Elia.OperatorLog do
   def init(_opts) do
     entries =
       load()
-      |> Enum.with_index(1)
       # OPLOG-3: an entry read back without an answer — a request whose turn was
       # still running when the app last stopped — carries the answer keys again,
       # empty, so a page can render it as one still running.
-      |> Enum.map(fn {entry, id} ->
+      |> Enum.map(fn entry ->
         %{status: nil, reply: nil}
         |> Map.merge(entry)
-        |> Map.put(:id, id)
+        |> Map.put(:id, next_id())
       end)
 
-    {:ok, %{entries: entries, next: length(entries) + 1}}
+    {:ok, %{entries: entries}}
   end
 
   @impl true
   def handle_call({:record, text, source}, _from, state) do
-    entry = new_entry(state.next, text, source)
+    entry = new_entry(text, source)
 
-    state = %{
-      state
-      | entries: Enum.take([entry | state.entries], @max),
-        next: state.next + 1
-    }
+    state = %{state | entries: Enum.take([entry | state.entries], @max)}
 
     write(state.entries)
     broadcast()
@@ -179,9 +174,14 @@ defmodule Elia.OperatorLog do
     {:noreply, %{state | entries: entries}}
   end
 
-  defp new_entry(id, text, source) do
+  # OPLOG-2: an entry's id is its own and never repeats — the page keys its rows
+  # by it, and `answer/3` finds the entry to fill in by it, so an id the log
+  # handed out before it restarted landing on another entry is not possible.
+  defp next_id, do: System.unique_integer([:positive])
+
+  defp new_entry(text, source) do
     %{
-      id: id,
+      id: next_id(),
       at: DateTime.utc_now(),
       text: text,
       source: source,

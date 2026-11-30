@@ -26,6 +26,13 @@ defmodule EliaWeb.OperatorLive do
      |> refresh()}
   end
 
+  # OPLOG-10: the box's own text is the server's too, so the empty text a send
+  # assigns is a change the browser is told about; a textarea assigned the value
+  # it already had would keep what the user typed in it.
+  def handle_event("draft", %{"text" => text}, socket) do
+    {:noreply, assign(socket, text: text)}
+  end
+
   # OPLOG-9
   @impl true
   def handle_event("clear", _params, socket) do
@@ -81,7 +88,9 @@ defmodule EliaWeb.OperatorLive do
   defp answer_label(nil), do: "running…"
   defp answer_label(status), do: Integer.to_string(status)
 
-  defp answer_class(nil), do: "border-warning/40 bg-warning/10 text-warning"
+  # A request whose turn is still running has no answer yet, so it is not shown
+  # in the colour of one that was refused.
+  defp answer_class(nil), do: "border-base-300 bg-base-200 text-base-content/60"
   defp answer_class(200), do: "border-success/40 bg-success/10 text-success"
 
   defp answer_class(status) when status >= 500,
@@ -117,7 +126,12 @@ defmodule EliaWeb.OperatorLive do
             </span>
           </div>
 
-          <form id="operator-form" phx-submit="send" class="mt-8 flex flex-col gap-3">
+          <form
+            id="operator-form"
+            phx-submit="send"
+            phx-change="draft"
+            class="mt-8 flex flex-col gap-3"
+          >
             <textarea
               id="operator-text"
               name="text"

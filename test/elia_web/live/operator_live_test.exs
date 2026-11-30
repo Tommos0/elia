@@ -225,6 +225,25 @@ defmodule EliaWeb.OperatorLiveTest do
     assert has_element?(view, "#operator-entries li", "page")
   end
 
+  # OPLOG-10: the box's text is the server's while it is typed, so the empty text
+  # a send leaves behind is a change the browser is told about (and the box is
+  # emptied, rather than keeping the command that was just given).
+  test "the text box is emptied after a send", %{conn: conn} do
+    FakeLLM.push(reply("Done."))
+
+    {:ok, view, _html} = live(conn, ~p"/operator")
+
+    # A text of its own, not the placeholder's words — the box has those whether
+    # it is empty or not.
+    typed = "give the operator this one"
+
+    view |> form("#operator-form", %{"text" => typed}) |> render_change()
+    assert view |> element("#operator-text") |> render() =~ typed
+
+    view |> form("#operator-form", %{"text" => typed}) |> render_submit()
+    refute view |> element("#operator-text") |> render() =~ typed
+  end
+
   # OPLOG-10: an empty text is refused with the words a request is refused with,
   # and the refusal is an entry too.
   test "an empty text is refused as a request is", %{conn: conn} do
@@ -248,8 +267,10 @@ defmodule EliaWeb.OperatorLiveTest do
     id = operator()
     Agent.subscribe(id)
 
+    # Three seconds, so the second submit lands well inside the first turn's
+    # running state however busy the machine is.
     FakeLLM.push(fn _request, _on_event ->
-      Process.sleep(700)
+      Process.sleep(3_000)
       answered([Message.text("Late.")], :end_turn)
     end)
 
