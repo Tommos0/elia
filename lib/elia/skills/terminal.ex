@@ -40,7 +40,11 @@ defmodule Elia.Skills.Terminal do
     reach is what a command can reach, and it doesn't take the machine from the \
     UI. A terminal that needs what the jail keeps out can ask for no jail with \
     `jail: false` (TERM-40): that session runs outside the jail whatever the \
-    chat's setting, and the user is asked about it every time (ISOL-32). Where \
+    chat's setting, and where that request is what turns the jail off the user \
+    is asked about it every time (ISOL-32). Where no jail was being built anyway \
+    — the chat's setting off, the host's off, or no bubblewrap (ISOL-12, ISOL-16, \
+    ISOL-20) — the request asks for nothing new, so the start is an ordinary call \
+    (APPR-8). Where \
     tmux is not installed the terminal is unavailable and says so (TERM-29).
     """
   end
@@ -67,8 +71,11 @@ defmodule Elia.Skills.Terminal do
           "the same lower priority as a command, and its output is not part of this " <>
           "transcript. A chat has one terminal at a time. A start may ask for no " <>
           "jail with `jail: false`: that session runs outside the jail whatever " <>
-          "the chat's setting, and the user is asked about it every time " <>
-          "(TERM-40, ISOL-32).",
+          "the chat's setting, and where that request is what turns the jail " <>
+          "off the user is asked about it every time (TERM-40, ISOL-32); where " <>
+          "no jail was being built anyway — this chat's setting off, the host's " <>
+          "off, or no bubblewrap — the request asks for nothing new, so the " <>
+          "start is an ordinary one (ISOL-12, ISOL-16, ISOL-20).",
       input_schema: %{
         "type" => "object",
         "properties" => %{
@@ -83,8 +90,12 @@ defmodule Elia.Skills.Terminal do
             "description" =>
               "Set false to start this session outside the jail, whatever the " <>
                 "chat's setting (TERM-40). Only for work the jail makes " <>
-                "impossible: the user is asked to approve this call every time, " <>
-                "whatever this chat auto-approves (ISOL-32)."
+                "impossible: where that request is what turns the jail off, the " <>
+                "user is asked to approve this call every time, whatever this " <>
+                "chat auto-approves (ISOL-32); where no jail was being built " <>
+                "anyway — this chat's setting off, the host's off, or no " <>
+                "bubblewrap — the start is an ordinary call (ISOL-12, ISOL-16, " <>
+                "ISOL-20)."
           }
         }
       },
@@ -303,10 +314,19 @@ defmodule Elia.Skills.Terminal do
   defp jail(input, ctx),
     do: if(input["jail"] == false, do: false, else: Map.get(ctx, :jail, true))
 
-  # ISOL-32, TERM-40, APPR-19: a start that asks for no jail is the user's to
-  # allow every time — never one the chat's auto-approval waves through.
-  defp approval(input, _ctx),
-    do: if(input["jail"] == false, do: {:required, :always}, else: :required)
+  # ISOL-32, TERM-40, APPR-19: a start whose own request is what turns the jail
+  # off is the user's to allow every time — never one the chat's auto-approval
+  # waves through. Where no jail was being built anyway the request asks for
+  # nothing new, so the start is an ordinary one (APPR-8).
+  defp approval(input, ctx),
+    do: if(turns_jail_off?(input, ctx), do: {:required, :always}, else: :required)
+
+  # ISOL-32, TERM-40: whether this start's request is what runs it unjailed — a
+  # jail is one that would have been built (ISOL-16, ISOL-20, ISOL-12) — so a
+  # start in a chat that is already unjailed, or where no jail can be built, is
+  # not one: it asks for nothing the session was not getting anyway.
+  defp turns_jail_off?(input, ctx),
+    do: input["jail"] == false and Elia.Shell.jailed?(jail: Map.get(ctx, :jail, true))
 
   defp started_message(chat_id, command, jail_on, ctx) do
     what =

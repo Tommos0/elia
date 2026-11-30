@@ -170,6 +170,16 @@ ends, since it is written to the workspace's own `.elia/projects.term`. `Phoenix
 ## Editing a file
 
 - `git commit -m` takes **one** argument: give a multi-line message through a heredoc, `git commit -F - <<'EOF' … EOF`. A bare newline inside the command ends it there and the rest of the message runs as its own command — the commit lands with a truncated message and the shell reports `No such file or directory` for the line after it. `git commit --amend -F - <<'EOF'` fixes the message without a second commit.
+- A `git` that crashed leaves `packed-refs.lock` behind in the **shared** git
+  directory (the live tree's `.git`, which every worktree of the project uses),
+  and every later command that writes a ref — a cherry-pick's own cleanup after
+  a rebase, `pack-refs`, `fetch` — then fails with "Another git process seems to
+  be running in this repository". Check that file's size and its `mtime` against
+  `date`: a 0-byte lock minutes old, with no `git` of yours running, is stale,
+  and `rm`-ing it is git's own advice. A rebase can *look* successful and still
+  be left mid-cherry-pick, because that cleanup is what failed, so run
+  `git status` after one; `git cherry-pick --quit` clears the state, and the
+  commit is already there.
 
 
 There are no file tools, so a change is a `shell` command (SHELL-15). Two

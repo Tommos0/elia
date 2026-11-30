@@ -101,11 +101,14 @@ call takes.
   editing and deleting a file is a command the user approves as it stands
   (SHELL-1), so a change to a file is reviewed as the command that makes it.
 - **SHELL-16** A call may ask for no jail: `jail: false` in the input runs that
-  command outside the jail whatever the chat's setting (ISOL-31), the call waits
-  for the user's own decision (ISOL-32), and its result names the jail it did
-  not run in (ISOL-33). `jail: true`, or no value at all, leaves the chat's
-  setting to decide (ISOL-16), so the request is the only thing a call adds to
-  it.
+  command outside the jail whatever the chat's setting (ISOL-31), and its result
+  names the jail it did not run in (ISOL-33). Where a jail would have been built,
+  that call waits for the user's own decision (ISOL-32); where none would have
+  been — the chat's setting off, the host's off, or no bubblewrap (ISOL-12,
+  ISOL-16, ISOL-20) — it asks for nothing the run was not giving anyway, so it
+  waits or not as any other call of its tool does (APPR-8). `jail: true`, or no
+  value at all, leaves the chat's setting to decide (ISOL-16), so the request is
+  the only thing a call adds to it.
 
 ## Configuration
 

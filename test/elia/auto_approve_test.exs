@@ -180,9 +180,17 @@ defmodule Elia.AutoApproveTest do
     await_status(id, :idle)
   end
 
-  # APPR-19, ISOL-32: auto-approval never covers a call that asks for no jail,
-  # however its tool is switched — that one is the user's to decide.
+  # APPR-19, ISOL-32: auto-approval never covers a call whose request is what
+  # turns a jail off, however its tool is switched — that one is the user's to
+  # decide. One would have been built here: the host's switch on (the suite runs
+  # with it off, config/test.exs) and bubblewrap there to build it (ISOL-12), so
+  # the test is skipped where there is none.
+  @tag skip: if(Elia.Shell.available?(), do: false, else: "bubblewrap is not installed")
   test "a call that asks for no jail waits even where its tool is auto-approved", %{id: id} do
+    previous = Application.get_env(:elia, Elia.Shell)
+    Application.put_env(:elia, Elia.Shell, jail: true)
+    on_exit(fn -> Application.put_env(:elia, Elia.Shell, previous) end)
+
     :ok = Agent.set_auto_approve(id, "shell", true)
 
     FakeLLM.push(
@@ -204,6 +212,37 @@ defmodule Elia.AutoApproveTest do
     assert %{is_error: false, content: content} = tool_result(second, "c1")
     assert content =~ "[jail: off at this call's request]"
     assert content =~ "hi"
+  end
+
+  # APPR-8, ISOL-32, ISOL-12, ISOL-20: where no jail was being built anyway —
+  # the suite's own host switch is off (config/test.exs), as a machine without
+  # bubblewrap has it — a call that asks for no jail asks for nothing new, so
+  # the chat's auto-approval covers it like any other call.
+  test "a call that asks for no jail is an ordinary one where no jail would be built",
+       %{id: id} do
+    :ok = Agent.set_auto_approve(id, "shell", true)
+
+    FakeLLM.push(
+      FakeLLM.assistant([
+        FakeLLM.tool_call("c1", "shell", %{"command" => "echo hi", "jail" => false})
+      ])
+    )
+
+    FakeLLM.push(FakeLLM.assistant([Message.text("Done.")]))
+
+    :ok = Agent.send_message(id, "run it")
+    assert_receive {:agent, ^id, {:tool_status, "c1", :approved}}, 5000
+    await_status(id, :idle)
+
+    refute_received {:agent, ^id, {:status, :awaiting_approval}}
+    refute_received {:agent, ^id, {:tool_status, "c1", :awaiting_approval}}
+
+    [_, second] = FakeLLM.requests()
+    assert %{is_error: false, content: content} = tool_result(second, "c1")
+    assert content =~ "hi"
+
+    # ISOL-33: and it adds no notice, having had no jail to turn off.
+    refute content =~ "jail: off at this call's request"
   end
 
   # APPR-9, APPR-2: auto-approval only replaces the user's decision — a call the

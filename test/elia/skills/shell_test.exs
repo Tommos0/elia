@@ -107,9 +107,12 @@ defmodule Elia.Skills.ShellTest do
       assert text =~ "unjailed"
 
       # ISOL-21, ISOL-31, ISOL-32: and that a call may ask for no jail of its
-      # own, which the user is asked about every time.
+      # own, which the user is asked about where that request is what turns a
+      # jail off — and that where none was being built it asks for nothing new
+      # (ISOL-12, ISOL-16, ISOL-20).
       assert text =~ "ask for no jail"
       assert text =~ "asked about it every time"
+      assert text =~ "asks for nothing new"
     end
   end
 
@@ -232,16 +235,54 @@ defmodule Elia.Skills.ShellTest do
     assert {:error, _} = Shell.run(%{"command" => "echo hi", "timeout_seconds" => -5})
   end
 
-  # ISOL-32, SHELL-16, APPR-19: a call may ask for no jail, and that call is the
-  # user's to allow every time — never one the chat's auto-approval waves
-  # through (APPR-8).
-  test "a call that asks for no jail is the user's to allow, and says so" do
+  # ISOL-32, SHELL-16, APPR-19: a call may ask for no jail, and where that
+  # request is what turns one off it is the user's to allow every time — never
+  # one the chat's auto-approval waves through (APPR-8). Where no jail was being
+  # built anyway it asks for nothing new, so the call is an ordinary one.
+  test "a call that asks for no jail is the user's to allow where it turns one off" do
+    previous = Application.get_env(:elia, Elia.Shell)
+    on_exit(fn -> Application.put_env(:elia, Elia.Shell, previous) end)
+
     [tool] = Shell.tools()
 
-    assert Elia.Tool.approval(tool, %{"command" => "echo hi"}, %{}) == :required
+    # ISOL-12, ISOL-16, ISOL-20: a jail that would have been built — the chat's
+    # setting on, the host's on, and bubblewrap there to build it.
+    if Elia.Shell.available?() do
+      Application.put_env(:elia, Elia.Shell, jail: true)
 
-    assert Elia.Tool.approval(tool, %{"command" => "echo hi", "jail" => false}, %{}) ==
-             {:required, :always}
+      assert Elia.Tool.approval(tool, %{"command" => "echo hi"}, %{jail: true}) == :required
+
+      assert Elia.Tool.approval(tool, %{"command" => "echo hi", "jail" => false}, %{jail: true}) ==
+               {:required, :always}
+
+      # ISOL-33: and its result says which jail it ran under, before the output.
+      assert {:ok, output} = Shell.run(%{"command" => "echo hi", "jail" => false}, %{jail: true})
+      assert output =~ "[jail: off at this call's request]\nhi"
+    end
+
+    # ISOL-16, ISOL-32: in a chat whose jail is already off the request asks for
+    # nothing the setting was not giving, so the call is ordinary — never one
+    # the chat's auto-approval may not wave through (APPR-8).
+    Application.put_env(:elia, Elia.Shell, jail: true)
+
+    assert Elia.Tool.approval(tool, %{"command" => "echo hi", "jail" => false}, %{jail: false}) ==
+             :required
+
+    # ISOL-12, ISOL-32: and neither does a host where bubblewrap can't build one.
+    Application.put_env(:elia, Elia.Shell, jail: true, bwrap: "/nonexistent/bwrap")
+
+    assert Elia.Tool.approval(tool, %{"command" => "echo hi", "jail" => false}, %{jail: true}) ==
+             :required
+
+    # ISOL-33: with no jail to turn off, the result adds nothing.
+    assert {:ok, output} = Shell.run(%{"command" => "echo hi", "jail" => false}, %{jail: true})
+    refute output =~ "jail: off"
+
+    # ISOL-20, ISOL-32: nor does the host's own switch, whatever the chat says.
+    Application.put_env(:elia, Elia.Shell, jail: false)
+
+    assert Elia.Tool.approval(tool, %{"command" => "echo hi", "jail" => false}, %{jail: true}) ==
+             :required
 
     # SHELL-16: the input is a boolean, and leaving it out leaves the chat's
     # setting to decide (ISOL-16).
@@ -252,11 +293,7 @@ defmodule Elia.Skills.ShellTest do
 
     assert message =~ "jail must be a boolean"
 
-    # ISOL-33: the result says which jail it ran under, before the output.
-    assert {:ok, output} = Shell.run(%{"command" => "echo hi", "jail" => false}, %{jail: true})
-    assert output =~ "[jail: off at this call's request]\nhi"
-
-    # A call that asked for nothing says nothing.
+    # ISOL-33: a call that asked for nothing says nothing.
     assert {:ok, output} = Shell.run(%{"command" => "echo hi"}, %{jail: false})
     refute output =~ "jail: off"
   end

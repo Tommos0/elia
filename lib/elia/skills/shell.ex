@@ -56,8 +56,11 @@ defmodule Elia.Skills.Shell do
     changes is the whole of it. Work the jail makes impossible — a credential, \
     the settings database, another tree on the machine — is a reason to ask for \
     no jail rather than to look for another way in: `jail: false` runs that one \
-    command outside the jail whatever the chat's setting, and the user is asked \
-    about it every time (ISOL-31, ISOL-32).
+    command outside the jail whatever the chat's setting, and where that request \
+    is what turns the jail off the user is asked about it every time (ISOL-31, \
+    ISOL-32). Where no jail was being built anyway — the chat's setting off, the \
+    host's off, or no bubblewrap (ISOL-12, ISOL-16, ISOL-20) — the request asks \
+    for nothing new, so the call is an ordinary one (APPR-8).
 
     What a command may reach on the network is the chat's own setting (NET). \
     A chat starts allowlisted (NET-1): its commands have no route out but the \
@@ -102,8 +105,11 @@ defmodule Elia.Skills.Shell do
             "that can't find them is expected, not broken. In a chat whose jail " <>
             "the user turned off, commands run unjailed. A call may ask for no " <>
             "jail with `jail: false`: that command runs outside the jail whatever " <>
-            "the chat's setting, and the user is asked about it every time " <>
-            "(ISOL-31, ISOL-32). " <>
+            "the chat's setting, and where that request is what turns a jail off " <>
+            "the user is asked about it every time (ISOL-31, ISOL-32); where no " <>
+            "jail was being built anyway — this chat's setting off, the host's " <>
+            "off, or no bubblewrap — the request asks for nothing new, so the " <>
+            "call is an ordinary one (ISOL-12, ISOL-16, ISOL-20). " <>
             "What the command may reach on the network is the chat's own setting " <>
             "(NET): a chat starts allowlisted and reaches only the hosts it " <>
             "names of its own and its project's allowlist " <>
@@ -135,8 +141,12 @@ defmodule Elia.Skills.Shell do
                 "Set false to run this command outside the jail, whatever the " <>
                   "chat's setting (ISOL-31). Only for work the jail makes " <>
                   "impossible — a credential, the settings database, another " <>
-                  "tree on the machine: the user is asked to approve this call " <>
-                  "every time, whatever this chat auto-approves (ISOL-32)."
+                  "tree on the machine: where that request is what turns the " <>
+                  "jail off, the user is asked to approve this call every time, " <>
+                  "whatever this chat auto-approves (ISOL-32); where no jail was " <>
+                  "being built anyway — this chat's setting off, the host's off, " <>
+                  "or no bubblewrap — the request asks for nothing new, so the " <>
+                  "call is an ordinary one (ISOL-12, ISOL-16, ISOL-20)."
             }
           },
           "required" => ["command"]
@@ -181,7 +191,7 @@ defmodule Elia.Skills.Shell do
           timeout,
           asked: asked
         )
-        |> with_jail_notice(input)
+        |> with_jail_notice(input, ctx)
 
       {:error, :invalid} ->
         {:error,
@@ -225,17 +235,27 @@ defmodule Elia.Skills.Shell do
   defp jail(input, ctx),
     do: if(input["jail"] == false, do: false, else: ctx[:jail])
 
-  # ISOL-32, SHELL-16, APPR-19: a call that asks for no jail is the user's to
-  # allow every time — never one the chat's auto-approval waves through.
-  defp approval(input, _ctx),
-    do: if(input["jail"] == false, do: {:required, :always}, else: :required)
+  # ISOL-32, SHELL-16, APPR-19: a call whose own request is what turns the jail
+  # off is the user's to allow every time — never one the chat's auto-approval
+  # waves through. Where no jail was being built anyway the request asks for
+  # nothing new, so the call is an ordinary one (APPR-8).
+  defp approval(input, ctx),
+    do: if(turns_jail_off?(input, ctx), do: {:required, :always}, else: :required)
+
+  # ISOL-32, ISOL-33: whether this call's request is what runs it unjailed — a
+  # jail is one that would have been built (ISOL-16, ISOL-20, ISOL-12) — so a
+  # request in a chat that is already unjailed, or where no jail can be built, is
+  # not one: it asks for nothing the run was not giving anyway.
+  defp turns_jail_off?(input, ctx),
+    do: input["jail"] == false and Elia.Shell.jailed?(jail: ctx[:jail])
 
   # ISOL-33, SHELL-16: a result says which jail it ran under, in the shape of the
   # notice a skipped jail gets (ISOL-12), so it never reads like a command the
   # chat's setting jailed.
   @unjailed_notice "[jail: off at this call's request]\n"
-  defp with_jail_notice(result, %{"jail" => false}), do: with_notice(result, @unjailed_notice)
-  defp with_jail_notice(result, _input), do: result
+  defp with_jail_notice(result, input, ctx) do
+    if turns_jail_off?(input, ctx), do: with_notice(result, @unjailed_notice), else: result
+  end
 
   defp with_notice({tag, text}, notice), do: {tag, notice <> text}
 

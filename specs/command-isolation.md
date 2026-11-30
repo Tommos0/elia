@@ -339,14 +339,21 @@ business, and what the model can do about it is ask:
   the call unjailed anyway. It changes no setting: the chat's next call follows
   ISOL-16 as before, and a terminal started this way is unjailed for that
   session alone (TERM-40).
-- **ISOL-32** A call that asks for no jail is always put to the user: it is
-  never auto-approved, whatever the chat's auto-approved set holds (APPR-8,
-  APPR-19), so the prompt — which says the command runs unjailed (UI-101) — is
-  where the user sees what they are agreeing to.
-- **ISOL-33** A `shell` call that asked for no jail says so in its result,
-  before the output, where the chat's setting would otherwise have jailed it
-  (ISOL-16, ISOL-20): `[jail: off at this call's request]`, in the shape of the
-  notice a skipped jail has (ISOL-12).
+- **ISOL-32** A call that asks for no jail where one would have been built — the
+  chat's jail on (ISOL-16), the host's on (ISOL-20), bubblewrap there to build it
+  (ISOL-12) — is put to the user: it is never auto-approved, whatever the chat's
+  auto-approved set holds (APPR-8, APPR-19), so the prompt — which says the
+  command runs unjailed (UI-101) — is where the user sees what they are agreeing
+  to. Where no jail was being built anyway — the chat's setting off, the host's
+  off, or no bubblewrap (ISOL-12, ISOL-16, ISOL-20) — the request asks for
+  nothing the run was not already giving, so the call is an ordinary one: it
+  needs approval as any other call of its tool does, and the chat's auto-approved
+  set may wave it through (APPR-8).
+- **ISOL-33** A `shell` call whose request turned the jail off — there was one to
+  turn off (ISOL-12, ISOL-16, ISOL-20) — says so in its result, before the
+  output: `[jail: off at this call's request]`, in the shape of the notice a
+  skipped jail has (ISOL-12). A call with no jail to turn off adds no such
+  notice: its request had none to turn off (ISOL-12, ISOL-16, ISOL-20).
 
 ### Telling the model
 
@@ -358,7 +365,9 @@ business, and what the model can do about it is ask:
   can't find them is expected, not broken (SHELL-8, SHELL-9). They say too that
   a chat whose jail the user turned off (ISOL-16) runs commands unjailed. They
   say that a call may ask for no jail of its own (`jail: false`, ISOL-31) and
-  that such a call is the user's to allow every time (ISOL-32).
+  that such a call is the user's to allow where a jail would otherwise have been
+  built, asking for nothing new where none would have been (ISOL-12, ISOL-16,
+  ISOL-20, ISOL-32).
 
 ### The harness's own steps
 
@@ -551,10 +560,12 @@ lock, and `Elia.Deploy`'s worktree administration.
 - `test/elia/store_test.exs` (the setting saved and loaded, ISOL-16).
 - `test/elia/skills/shell_test.exs` (the tool's description and the skill's
   instructions say the command is jailed and that a call may ask for no jail,
-  ISOL-21; the request's forced approval and the notice its result carries —
-  ISOL-32, ISOL-33).
+  ISOL-21; the request's forced approval where a jail would have been built, the
+  ordinary approval it gets where none would have been, and the notice its
+  result carries then — ISOL-32, ISOL-33).
 - `test/elia/auto_approve_test.exs` (a call that asks for no jail waiting for
-  the user's own decision where its tool is auto-approved — ISOL-32).
+  the user's own decision where its tool is auto-approved, and one there is no
+  jail to turn off for going through unasked — ISOL-32).
 - `test/elia_web/live/jail_test.exs` (the switch, the prompts it changes, and
   the chat that owns the setting — ISOL-16, ISOL-17, ISOL-19, ISOL-20, UI-67 to
   UI-69).

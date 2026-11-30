@@ -88,9 +88,13 @@ per-tool switch; it never loosens what a tool's own policy refuses.
 - **APPR-19** Auto-approval never covers a call whose approval is
   `{:required, :always}` (APPR-1): while its tool is in the chat's set (APPR-8),
   the call is still shown to the user and the step waits for them (APPR-3,
-  APPR-5). This is what a call that asks to run without the jail is (ISOL-32).
-  A decision the user makes about it is unaffected: approving it, or a control
-  that approves that tool's waiting calls (APPR-11), is theirs either way.
+  APPR-5). This is what a call that asks to run without the jail is, where a jail
+  would otherwise have been built (ISOL-32); where none would have been — the
+  chat's setting off, the host's off, or no bubblewrap (ISOL-12, ISOL-16,
+  ISOL-20) — that request asks for nothing new, so the call is covered by the
+  chat's set like any other (APPR-8). A decision the user makes about it is
+  unaffected: approving it, or a control that approves that tool's waiting calls
+  (APPR-11), is theirs either way.
 
 Auto-approving `shell` or a script tool lets the model act in that chat without
 review. The UI says so next to the switch (UI-39).

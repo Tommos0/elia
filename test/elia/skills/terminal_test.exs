@@ -112,13 +112,40 @@ defmodule Elia.Skills.TerminalTest do
     assert output =~ "(jailed)"
     assert {:ok, %{jail: true}} = Terminal.status(id)
 
-    # ISOL-32, APPR-19: the request is the user's to allow every time.
+    # ISOL-32, APPR-19, TERM-40: the request is the user's to allow where a jail
+    # would have been built — the chat's setting on (ISOL-16), the host's on
+    # (ISOL-20) and bubblewrap there to build it (ISOL-12) — and asks for
+    # nothing new where none would have been.
     tool = tool("terminal_start")
+    previous = Application.get_env(:elia, Elia.Shell)
+    on_exit(fn -> Application.put_env(:elia, Elia.Shell, previous) end)
 
-    assert Elia.Tool.approval(tool, %{"command" => "htop"}, ctx) == :required
+    if Elia.Shell.available?() do
+      Application.put_env(:elia, Elia.Shell, jail: true)
 
-    assert Elia.Tool.approval(tool, %{"command" => "htop", "jail" => false}, ctx) ==
-             {:required, :always}
+      # A jail would have been built, so the request is what turns it off.
+      assert Elia.Tool.approval(tool, %{"command" => "htop", "jail" => false}, %{jail: true}) ==
+               {:required, :always}
+
+      # ISOL-16: in a chat whose jail is already off it asks for nothing new.
+      assert Elia.Tool.approval(tool, %{"command" => "htop", "jail" => false}, %{jail: false}) ==
+               :required
+
+      # ISOL-12: nor where the host can't build one.
+      Application.put_env(:elia, Elia.Shell, jail: true, bwrap: "/nonexistent/bwrap")
+
+      assert Elia.Tool.approval(tool, %{"command" => "htop", "jail" => false}, %{jail: true}) ==
+               :required
+    end
+
+    # ISOL-20: nor where the host's own switch is off — the suite's setting
+    # (config/test.exs) — whatever the chat says.
+    Application.put_env(:elia, Elia.Shell, jail: false)
+
+    assert Elia.Tool.approval(tool, %{"command" => "htop", "jail" => false}, %{jail: true}) ==
+             :required
+
+    assert Elia.Tool.approval(tool, %{"command" => "htop"}, %{jail: true}) == :required
   end
 
   # SECRET-5: a terminal session is a command of the chat's, so the project's
