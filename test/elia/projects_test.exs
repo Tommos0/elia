@@ -10,6 +10,7 @@ defmodule Elia.ProjectsTest do
   @root_key :projects_root
   @color_key :harness_project_color
   @allowlist_key :harness_project_allowlist
+  @jail_dirs_key :harness_project_jail_dirs
 
   setup do
     on_exit(fn ->
@@ -18,6 +19,7 @@ defmodule Elia.ProjectsTest do
       Settings.delete(@root_key)
       Settings.delete(@color_key)
       Settings.delete(@allowlist_key)
+      Settings.delete(@jail_dirs_key)
     end)
 
     :ok
@@ -461,6 +463,104 @@ defmodule Elia.ProjectsTest do
     # A project nobody knows has no list to name (NET-10).
     assert Projects.allowlist("nosuchproject") == []
     assert Projects.allowlist(nil) == []
+  end
+
+  # PROJ-60, PROJ-61, ISOL-34: a project's directories are read as its chats'
+  # jails hold them — the absolute path of a directory and whether it is bound
+  # read-only — saved from the text of the field, and read back by the project's
+  # id. Elia's own project keeps its list in the settings database (PROJ-3).
+  test "a project's jail directories are read and saved whole" do
+    {:ok, project} = Projects.create("Jailed", tmp_dir("jail-dirs"))
+    rw = tmp_dir("jail-rw")
+    ro = tmp_dir("jail-ro")
+
+    # A project that names none has none, so its chats' jails hold its folder
+    # and nothing else (ISOL-13).
+    assert Projects.jail_dirs(project) == []
+    assert Projects.jail_dirs(project.id) == []
+
+    # PROJ-61: one entry per line, blank lines ignored, `ro:` read-only.
+    assert {:ok, updated} = Projects.set_jail_dirs(project, "\n#{rw}\nro:#{ro}\n")
+    expected = [%{path: rw, ro: false}, %{path: ro, ro: true}]
+
+    assert updated.jail_dirs == expected
+    assert Projects.jail_dirs(project) == expected
+    assert Projects.jail_dirs(project.id) == expected
+    assert Projects.get(project.id).jail_dirs == expected
+
+    # Whitespace is trimmed, `~` is expanded, and a path named twice is one
+    # entry.
+    home = Workspace.real_location(Path.expand("~"))
+    assert {:ok, _} = Projects.set_jail_dirs(project, "  #{rw}  \n#{rw}\n~")
+
+    assert Projects.jail_dirs(project) == [
+             %{path: rw, ro: false},
+             %{path: home, ro: false}
+           ]
+
+    # WS-5: what is stored is the real location, which is the path the jail
+    # binds (PROJ-61, ISOL-3).
+    link = Path.join(tmp_dir("jail-link"), "link")
+    File.ln_s!(rw, link)
+    assert {:ok, _} = Projects.set_jail_dirs(project, link)
+    assert Projects.jail_dirs(project) == [%{path: rw, ro: false}]
+
+    # Elia's own project takes a list like any other, kept where the registry
+    # cannot hold it (PROJ-3).
+    assert {:ok, harness} = Projects.set_jail_dirs(Projects.harness(), "ro:#{rw}")
+    assert harness.jail_dirs == [%{path: rw, ro: true}]
+    assert Projects.jail_dirs(Projects.harness()) == [%{path: rw, ro: true}]
+    assert Projects.jail_dirs("harness") == [%{path: rw, ro: true}]
+    assert Settings.get(@jail_dirs_key) == [%{path: rw, ro: true}]
+
+    assert {:ok, _cleared} = Projects.set_jail_dirs(Projects.harness(), "")
+    assert Projects.jail_dirs(Projects.harness()) == []
+
+    # A project nobody knows names none (PROJ-60).
+    assert Projects.jail_dirs("nosuchproject") == []
+    assert Projects.jail_dirs(nil) == []
+  end
+
+  # PROJ-62, ISOL-4, ISOL-5: a line that is not absolute, that names no
+  # directory, and that is Elia's own data or the settings database — or a
+  # directory that holds either — is refused with the line and why, and the
+  # project keeps the list it had.
+  test "a line that is not a directory a jail may hold is refused" do
+    {:ok, project} = Projects.create("Jailed", tmp_dir("jail-refuse"))
+    good = tmp_dir("jail-good")
+    file = Path.join(good, "note.txt")
+    File.write!(file, "hi\n")
+    data = Workspace.data_dir()
+    File.mkdir_p!(data)
+
+    assert {:ok, _} = Projects.set_jail_dirs(project, good)
+
+    for {line, says} <- [
+          {"relative/path", "not an absolute path"},
+          {Path.join(good, "gone"), "is not a directory that exists"},
+          {file, "is not a directory"},
+          {data, "Elia's own data"},
+          {Path.join(data, "sessions"), "Elia's own data"},
+          {Path.dirname(data), "Elia's own data"},
+          {Settings.path(), "Elia's own data"},
+          {Path.dirname(Settings.path()), "Elia's own data"}
+        ] do
+      assert {:error, message} = Projects.set_jail_dirs(project, line)
+      assert message =~ line
+      assert message =~ says
+      assert Projects.jail_dirs(project) == [%{path: good, ro: false}]
+    end
+  end
+
+  # PROJ-60, PROJ-1: a registry written before the field existed reads as a
+  # project that names no directory, so its chats keep the jail they had and
+  # there is nothing to migrate.
+  test "a project written without jail directories reads as one that names none" do
+    write_registry([%{id: "oldproject1", name: "Old", folder: "/x"}])
+
+    assert [%{id: "harness"}, project] = Projects.list()
+    assert project.jail_dirs == []
+    assert Projects.jail_dirs(project) == []
   end
 
   # PROJ-49, NET-10: a registry written before the field existed reads as a

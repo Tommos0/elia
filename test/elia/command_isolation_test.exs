@@ -255,6 +255,75 @@ defmodule Elia.CommandIsolationTest do
     end
   end
 
+  # ISOL-34 to ISOL-36, PROJ-60: the directories a project names are bound into
+  # the jails of its chats — beside the workspace, read-write or read-only — a
+  # jail belonging to no project holds none of them, and an entry cannot uncover
+  # Elia's own data.
+  describe "the directories a project names (ISOL-34, ISOL-35, ISOL-36)" do
+    setup do
+      dir = Path.join(System.tmp_dir!(), "elia-jail-dirs-#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      File.write!(Path.join(dir, "data.txt"), "in the named directory\n")
+      on_exit(fn -> File.rm_rf!(dir) end)
+      %{dir: dir}
+    end
+
+    # ISOL-34: the jail holds the workspace and nothing else until a project
+    # names a directory — and then that directory too, read-write.
+    test "a named directory is bound read-write", %{dir: dir} do
+      assert {:ok, _out, status} = jailed("cat #{dir}/data.txt")
+      refute status == 0
+
+      dirs = [%{path: dir, ro: false}]
+      assert {:ok, "in the named directory\n", 0} = jailed("cat #{dir}/data.txt", jail_dirs: dirs)
+
+      assert {:ok, _out, 0} = jailed("echo written > #{dir}/new.txt", jail_dirs: dirs)
+      assert File.read!(Path.join(dir, "new.txt")) =~ "written"
+    end
+
+    # ISOL-34: an entry that says read-only is readable and not writable.
+    test "a read-only entry is readable and not writable", %{dir: dir} do
+      dirs = [%{path: dir, ro: true}]
+
+      assert {:ok, "in the named directory\n", 0} = jailed("cat #{dir}/data.txt", jail_dirs: dirs)
+      assert {:ok, _out, status} = jailed("echo nope > #{dir}/new.txt", jail_dirs: dirs)
+      refute status == 0
+      refute File.exists?(Path.join(dir, "new.txt"))
+    end
+
+    # ISOL-35: an entry whose directory the host no longer has is skipped, so
+    # the command runs as it does without it rather than the jail failing.
+    test "a named directory that is gone is skipped", %{dir: dir} do
+      dirs = [%{path: dir <> "-gone", ro: false}, %{path: dir, ro: true}]
+
+      assert {:ok, "hi\n", 0} = jailed("echo hi", jail_dirs: dirs)
+      assert {:ok, "in the named directory\n", 0} = jailed("cat #{dir}/data.txt", jail_dirs: dirs)
+    end
+
+    # ISOL-36, ISOL-6: a live tree's own data is masked after the entries are
+    # bound, so a jail that is handed `.elia` still does not show it.
+    test "an entry cannot uncover Elia's own data" do
+      tree = Elia.Workspace.runtime_root()
+      data = Elia.Workspace.data_dir()
+      probe = Path.join(data, "jail-probe-#{System.unique_integer([:positive])}")
+      File.mkdir_p!(data)
+      File.write!(probe, "not for a jail\n")
+      on_exit(fn -> File.rm_rf!(probe) end)
+
+      assert File.read!(probe) =~ "not for a jail"
+
+      assert {:ok, output, status} =
+               jailed("cat #{probe}",
+                 cd: tree,
+                 workspace: tree,
+                 jail_dirs: [%{path: data, ro: false}]
+               )
+
+      refute status == 0
+      refute output =~ "not for a jail"
+    end
+  end
+
   describe "a chat's worktree in the live tree's jail (ISOL-4, ISOL-6, ISOL-13)" do
     # A chat's commands run in a tree of its own — the worktree it makes for
     # itself inside the live tree (DEPLOY-28) — jailed to the workspace the call

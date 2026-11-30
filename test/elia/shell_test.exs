@@ -559,6 +559,39 @@ defmodule Elia.ShellJailTest do
     assert index(args, "--tmpfs", data) > index(args, "--bind", tree)
   end
 
+  # ISOL-34, ISOL-35, PROJ-60: the directories the call's project names are
+  # bound beside the workspace in every profile the jail has — read-write, or
+  # `--ro-bind-try` read-only — each with `-try`, so an entry whose directory the
+  # host no longer has is skipped rather than failing the jail (ISOL-35); a call
+  # whose jail belongs to no project binds none of them.
+  test "a project's directories are bound beside the workspace", %{tree: tree} do
+    dirs = [%{path: "/srv/data", ro: false}, %{path: "/mnt/reference", ro: true}]
+    other = Path.join(System.tmp_dir!(), "elia-other-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(other)
+    on_exit(fn -> File.rm_rf!(other) end)
+    worktree = LiveTree.worktree(tree, "dirs-#{System.unique_integer([:positive])}")
+
+    for cd <- [tree, worktree, other] do
+      {_exe, args} = Shell.argv("echo hi", cd, jail: true, workspace: cd, jail_dirs: dirs)
+
+      assert {"/srv/data", "/srv/data"} in triples(args, ~w(--bind-try))
+      assert {"/mnt/reference", "/mnt/reference"} in triples(args, ~w(--ro-bind-try))
+    end
+
+    # ISOL-36: bound after the workspace and before the mask over Elia's own
+    # data, so the mask wins whatever a project names (ISOL-6).
+    {_exe, args} = Shell.argv("echo hi", tree, jail: true, workspace: tree, jail_dirs: dirs)
+    data = Path.join(tree, ".elia")
+
+    assert index(args, "--bind-try", "/srv/data") > index(args, "--bind", tree)
+    assert index(args, "--bind-try", "/srv/data") < index(args, "--tmpfs", data)
+
+    # A call that names no directories — a jail belonging to no project — binds
+    # none of them (ISOL-34).
+    {_exe, args} = Shell.argv("echo hi", tree, jail: true, workspace: tree)
+    refute {"/srv/data", "/srv/data"} in triples(args, ~w(--bind-try))
+  end
+
   # ISOL-4, DEPLOY-13: a chat's worktree — one it made itself inside the live
   # tree (DEPLOY-28) — is bound with the repository's git directory behind its
   # `.git` pointer file, read-write, so a commit, a rebase and its fast-forward

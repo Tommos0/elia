@@ -45,7 +45,8 @@ defmodule Elia.Skills.Shell do
     command only, so a failing `mix test | tail` can look like a success.
 
     A command runs in a jail by default: a fresh mount namespace that holds the \
-    workspace and the toolchain and nothing else. The settings database, the \
+    workspace, the directories the chat's project names for it (ISOL-34) and the \
+    toolchain, and nothing else. The settings database, the \
     saved conversations and the user's credentials (`~/.ssh`, \
     `~/.git-credentials`, `~/.config/gh`, `~/.netrc`) are not in it, so a \
     command that can't find them is expected, not broken — with the jail on \
@@ -94,8 +95,9 @@ defmodule Elia.Skills.Shell do
             "`sed -n '<first>,<last>p'`, find text in the tree with `grep -n` or " <>
             "`rg`, and create, edit or delete a file with a command of its own — " <>
             "the command the user approves as it stands is what changes it. " <>
-            "The command runs in a jail by default, which holds the workspace and " <>
-            "the toolchain and nothing else: the settings database, the saved " <>
+            "The command runs in a jail by default, which holds the workspace, " <>
+            "the directories the chat's project names for it (ISOL-34) and the " <>
+            "toolchain and nothing else: the settings database, the saved " <>
             "conversations and the user's credentials are not in it, so a command " <>
             "that can't find them is expected, not broken. In a chat whose jail " <>
             "the user turned off, commands run unjailed. A call may ask for no " <>
@@ -166,6 +168,9 @@ defmodule Elia.Skills.Shell do
             # workspace (PROJ-12) — not the directory it runs in, so a call that
             # `cd`s into a subdirectory is still confined to the whole tree.
             workspace: workspace(ctx),
+            # ISOL-34: what the jail holds beside that tree — the directories the
+            # chat's project names (PROJ-60), which the loop put in the context.
+            jail_dirs: ctx[:jail_dirs],
             env: chat_env(ctx),
             timeout: timeout,
             jail: jail(input, ctx),

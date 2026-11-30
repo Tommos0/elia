@@ -8,7 +8,7 @@ defmodule Elia.WorkingDirectoryTest do
   # the store writes the app's own data directory.
   use ExUnit.Case, async: false
 
-  alias Elia.{Agent, FakeLLM}
+  alias Elia.{Agent, FakeLLM, Projects}
   alias Elia.LLM.Message
   alias Elia.Skills.Shell
 
@@ -296,6 +296,54 @@ defmodule Elia.WorkingDirectoryTest do
       # WD-4: and the chat is told it is at the root.
       assert {:ok, "."} = Agent.set_cwd(id, nil)
     end
+  end
+
+  # WD-14, WS-10, PROJ-60: while the chat is jailed, `cd` also accepts a
+  # directory its project names — the jail reaches it (ISOL-34) — and answers
+  # with the path itself, since it has no name under the workspace root. A
+  # directory inside it works too; with the jail off, or the project naming
+  # nothing, the workspace is the limit it was.
+  test "cd reaches a directory the project names while the chat is jailed",
+       %{dir: dir, outside: outside} do
+    shell = Application.get_env(:elia, Elia.Shell, [])
+    Application.put_env(:elia, Elia.Shell, Keyword.put(shell, :jail, true))
+    on_exit(fn -> Application.put_env(:elia, Elia.Shell, shell) end)
+
+    inner = Path.join(outside, "inner")
+    File.mkdir_p!(inner)
+
+    harness = Projects.harness()
+    on_exit(fn -> Projects.set_jail_dirs(harness, "") end)
+
+    # A project that names nothing: the directory is refused as it was.
+    {unnamed, _pid} = start_chat(dir, jail: true)
+    assert {:error, message} = Agent.set_cwd(unnamed, outside)
+    assert message =~ "outside the workspace"
+
+    assert {:ok, _} = Projects.set_jail_dirs(harness, outside)
+    real = Elia.Workspace.real_location(outside)
+
+    # WD-14: with the jail on the chat may stand in it, and in one inside it.
+    {jailed, _pid} = start_chat(dir, jail: true)
+    assert {:ok, answer} = Agent.set_cwd(jailed, outside)
+    assert answer == real
+    assert Agent.cwd(jailed) == real
+
+    assert {:ok, _} = Agent.set_cwd(jailed, inner)
+    assert Agent.cwd(jailed) == Elia.Workspace.real_location(inner)
+
+    # With the jail off the workspace is the limit it was (WD-14).
+    {unjailed, _pid} = start_chat(dir, jail: false)
+    assert {:error, message} = Agent.set_cwd(unjailed, outside)
+    assert message =~ "outside the workspace"
+
+    # WD-7: a directory the project names is one the chat may stand in, so a
+    # chat saved there reads back there rather than at its root.
+    id = Agent.new_id()
+    :ok = Elia.Store.save(id, [Message.user("hi")], cwd: outside)
+    {:ok, pid} = Agent.ensure_started(id, workspace: dir, jail: true)
+    on_exit(fn -> stop_chat(id, pid) end)
+    assert Agent.cwd(id) == real
   end
 
   ## A step at a time (WD-10)

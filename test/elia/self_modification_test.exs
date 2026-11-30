@@ -39,6 +39,30 @@ defmodule Elia.SelfModificationTest do
       assert {_, :outside} = Workspace.resolve("skills/../../etc")
     end
 
+    # WS-10, WD-14: a path in a directory the chat's project names is still an
+    # `:outside` path for every caller that judges one — only `cd` accepts it,
+    # and only where the caller is told the directories (WD-14) — and it is
+    # judged by its real location (WS-5).
+    test "a directory a project names stays outside for everyone but cd" do
+      outside = Path.join(System.tmp_dir!(), "elia-named-#{System.unique_integer([:positive])}")
+      File.mkdir_p!(outside)
+      on_exit(fn -> File.rm_rf!(outside) end)
+
+      root = Workspace.root()
+      real = Workspace.real_location(outside)
+
+      # Judged as any path is: outside the workspace (WS-1, WS-8).
+      assert Workspace.classify(real, Elia.Workdir.real_root(root)) == :outside
+      assert {_path, :outside} = Workspace.resolve(outside)
+
+      # Only a caller told the directories accepts it (WD-14).
+      assert {:error, message} = Elia.Workdir.resolve(outside, root, root)
+      assert message =~ "outside the workspace"
+
+      assert {:ok, ^real} =
+               Elia.Workdir.resolve(outside, root, root, allowed: [real])
+    end
+
     # WS-3: a path under `skills/` that goes through a symlink is `:core`, so a
     # link can't give extension rights to files elsewhere.
     test "symlinks under skills/ are treated as core" do

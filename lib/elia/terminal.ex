@@ -103,8 +103,10 @@ defmodule Elia.Terminal do
   Options: `:command` (a command line the login shell runs; the default
   otherwise, TERM-5), `:workspace` (default `Elia.Workspace.root/0`),
   `:jail` (default on, ISOL-16, so the terminal is confined as a command is,
-  TERM-7) and `:network` (the chat's network setting, NET-1: what the session's
-  whole process tree may reach, NET-18).
+  TERM-7), `:jail_dirs` (the directories the chat's project names, which its
+  jail holds beside the workspace, PROJ-60, ISOL-34) and `:network` (the chat's
+  network setting, NET-1: what the session's whole process tree may reach,
+  NET-18).
 
   Refused when the chat already has a *running* session (TERM-1) and where tmux
   is missing (TERM-29). A session whose command has exited is not running: it is

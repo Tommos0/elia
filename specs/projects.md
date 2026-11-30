@@ -31,12 +31,14 @@ project's (PROJ-42, PROJ-46).
 
 ### The registry
 
-- **PROJ-1** A project is `%{id, name, folder, color, allowlist, harness?}`: an
+- **PROJ-1** A project is
+  `%{id, name, folder, color, allowlist, jail_dirs, harness?}`: an
   id of 12 URL-safe characters (STORE-5), a non-blank `name` (trimmed on save),
   the absolute path of a directory `folder` — one that exists when the project
   is created (PROJ-6) and may be gone later (PROJ-27) — a `color` that is a
   palette name (PROJ-42) or `nil` for the one the name gives it (PROJ-43), an
-  `allowlist` of hosts (PROJ-49), and `harness?` true only for Elia's own
+  `allowlist` of hosts (PROJ-49), a `jail_dirs` list of the directories its
+  chats' jails hold (PROJ-60), and `harness?` true only for Elia's own
   project.
 - **PROJ-2** Projects are saved as one Erlang term in `.elia/projects.term`
   (Elia's data dir, PROJ-13), written atomically like a session (STORE-2). A
@@ -99,6 +101,41 @@ project's (PROJ-42, PROJ-46).
 - **PROJ-14** The deploy workflow is bound to Elia's own project: its `AGENTS.md`
   carries the instruction to make a worktree of one's own and to merge into the
   trunk (PROJ-15, DEPLOY-28, DEPLOY-13), so only a chat in it is told to.
+
+### The directories a chat's jail holds
+
+A chat's commands and its terminal run in a jail that holds the project's folder
+and nothing around it (PROJ-12, ISOL-13), so a directory the work needs — a
+shared data set, a checkout beside the project, a folder the user keeps elsewhere
+— is out of reach while the jail is on, and turning the jail off reaches it and
+the whole machine with it (ISOL-16, ISOL-19). A project therefore names the
+directories its chats may reach: they are stored with the project and bound into
+the jails of its chats, each read-only or read-write as its entry says (ISOL-34).
+
+- **PROJ-60** A project stores the directories its chats' jails hold
+  (`jail_dirs`, PROJ-1): each entry the absolute path of a directory and whether
+  it is read-only (ISOL-34). `Elia.Projects.jail_dirs/1` answers the list of a
+  project or of a project id, and the empty list for a project that names none.
+  Elia's own project keeps its list in the settings database under a key of its
+  own, as its colour and its allowlist are kept (PROJ-3, PROJ-44, PROJ-49).
+- **PROJ-61** `Elia.Projects.set_jail_dirs/2` takes the text of the page's field
+  (PROJ-63) and stores it as that list: one entry per line, blank lines ignored,
+  whitespace trimmed, `~` expanded, and each line the path of a directory to bind
+  read-write or, with `ro:` in front of it, read-only (ISOL-34). A path is stored
+  as its real location (WS-5), which is the path the jail binds (ISOL-3) and the
+  one the field shows afterwards; a text whose every line is taken is
+  `{:ok, project}` with the stored list (PROJ-62).
+- **PROJ-62** A line that names no directory that exists, whose expanded path is
+  not absolute, or whose real location (WS-5) is Elia's own data directory
+  (PROJ-13), lies inside it or holds it, or is or holds the settings database
+  (CONF-1) — is `{:error, message}` naming the line and why, and the project
+  keeps the list it had.
+- **PROJ-63** The project's own page carries the control (PROJ-54): a field
+  (`#project-jail-dirs-<id>`) holding the project's entries one per line, each as
+  its stored path (PROJ-61), and a Save (`#save-project-jail-dirs-<id>`) that
+  applies what the field holds when it is pressed; a line that is refused
+  (PROJ-62) changes nothing and the page shows the message for that project
+  (`#project-jail-dirs-error-<id>`).
 
 ### Instructions and skills
 
@@ -292,6 +329,8 @@ project's (PROJ-42, PROJ-46).
   requirement describes: the colour picker (`#project-color-<id>-<name>`,
   `#project-color-<id>-auto`, PROJ-45), the allowlist field
   (`#project-allowlist-<id>`, `#save-project-allowlist-<id>`, PROJ-50), the
+  jail-directories field
+  (`#project-jail-dirs-<id>`, `#save-project-jail-dirs-<id>`, PROJ-63), the
   Files button (`#project-files-<id>`, PROJ-48) and the delete button
   (`#delete-project-<id>`, which asks for confirmation before deleting) — the
   last two only on a project that is not Elia's own (PROJ-7, PROJ-48).
@@ -414,6 +453,14 @@ what it said. Nor does a chat's saved `project_id` (STORE-19) change: a chat
 whose project is gone already resolved to Elia's own project when its session
 loaded, which is now stated for a view too (PROJ-9, PROJ-12).
 
+A project also stores the directories its chats' jails hold (PROJ-1, PROJ-60).
+A registry file written before this change has no `jail_dirs` field, which reads
+as a project that names none — the empty list, so its chats keep the jail they
+had (ISOL-34) — and nothing is rewritten by that. Elia's own project keeps its
+entries in the settings database under a key of its own (PROJ-60), and a database
+written before this change has no value under it, which reads as the empty list
+too. The registry file's shape is otherwise unchanged and its version stays 1.
+
 The projects root is one new key of the settings database (PROJ-32, PROJ-33):
 the database holds keys and values, and one written before this change has no
 value under `:projects_root`, which reads as the default root — so this too is
@@ -433,7 +480,8 @@ nothing is migrated and a project saved by an older Elia still reads.
 
 ## Implementation
 
-`Elia.Projects`, `Elia.Settings`, `Elia.Workspace`, `Elia.Store`, `Elia.Agent`,
+`Elia.Projects`, `Elia.Projects.JailDirs`, `Elia.Settings`, `Elia.Workspace`,
+`Elia.Store`, `Elia.Agent`,
 `Elia.Agent.Session`, `Elia.Terminal`,
 `Elia.Agent.Loop`, `Elia.Skills`, `Elia.Skills.Harness`,
 `Elia.Skills.Shell`,
@@ -451,7 +499,9 @@ nothing is migrated and a project saved by an older Elia still reads.
   project whose folder is gone, the projects root and creating from a name,
   with the folder it makes, its errors, the repository and its initial commit
   and identity, the palette, a project's colour and `set_color/2` —
-  PROJ-1 to PROJ-9, PROJ-27, PROJ-31 to PROJ-38, PROJ-42 to PROJ-44, PROJ-49).
+  PROJ-1 to PROJ-9, PROJ-27, PROJ-31 to PROJ-38, PROJ-42 to PROJ-44, PROJ-49,
+  the directories a project names and the lines it refuses — PROJ-60 to
+  PROJ-62).
 - `test/elia/deployment_test.exs` (the deploy bound to Elia's own project, and
   the tree Elia's own data lives in whatever project a chat belongs to —
   PROJ-3, PROJ-13, PROJ-14).
@@ -471,7 +521,8 @@ nothing is migrated and a project saved by an older Elia still reads.
   them shows while its terminal runs, its paging, an id that names no project,
   the New chat control (PROJ-51, PROJ-52, PROJ-59), the Files button
   (PROJ-48) and the Delete button (PROJ-54) on it, the project's allowlist field
-  and its Save (PROJ-50), and one push button per remote of the project's
+  and its Save (PROJ-50), its jail-directories field with its Save and the
+  line it refuses (PROJ-63), and one push button per remote of the project's
   folder with the standing beside each, a folder that has none, and a push
   reported in its own line (PROJ-56 to PROJ-58)).
 - `test/elia_web/live/chat_live_test.exs` (a chat started in a project, and

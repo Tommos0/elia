@@ -250,7 +250,7 @@ defmodule Elia.Agent.Session do
       end)
 
     fill_missing(old, state, :cwd, fn s ->
-      if(s.persist, do: load_cwd(s.id, s.workspace))
+      if(s.persist, do: load_cwd(s.id, s.workspace, allowed_dirs(s)))
     end)
   end
 
@@ -269,7 +269,10 @@ defmodule Elia.Agent.Session do
     # own setting (ISOL-16) and the host's (ISOL-20) both on.
     protected = Elia.Shell.wanted?(jail: settings(state).jail)
 
-    case Elia.Workdir.resolve(path, cwd(state), workspace(state), protected: protected) do
+    case Elia.Workdir.resolve(path, cwd(state), workspace(state),
+           protected: protected,
+           allowed: allowed_dirs(state)
+         ) do
       {:ok, dir} ->
         state = %{state | cwd: stored_cwd(dir, state)}
         # WD-2: the new directory is saved with the chat. As with its other
@@ -915,17 +918,20 @@ defmodule Elia.Agent.Session do
   # The state a session starts with: the chat as the store holds it where the
   # chat saves, and each field's own default where it does not.
   defp initial_state(opts, project, workspace, loop_opts, persist) do
+    settings = initial_settings(opts[:id], persist, opts)
+
     %__MODULE__{
       id: opts[:id],
       project: project,
       workspace: workspace,
       # WD-2, WD-7: the chat's own working directory, saved with it, read back
-      # only while it is still a directory inside the workspace.
-      cwd: if(persist, do: load_cwd(opts[:id], workspace)),
+      # only while it is still a directory the chat may stand in — one inside its
+      # workspace, or one its project names while it is jailed (WD-14).
+      cwd: if(persist, do: load_cwd(opts[:id], workspace, allowed_dirs(project, settings))),
       loop_opts: loop_opts,
       persist: persist,
       messages: if(persist, do: Elia.Store.load(opts[:id]), else: []),
-      settings: initial_settings(opts[:id], persist, opts),
+      settings: settings,
       task_meta: opts[:task] || if(persist, do: Elia.Store.load_task(opts[:id])),
       compaction: initial_compaction(opts[:id], persist, opts[:compaction]),
       title: if(persist, do: Elia.Store.load_title(opts[:id])),
@@ -1451,19 +1457,32 @@ defmodule Elia.Agent.Session do
   # WD-2, WD-7: the working directory saved with the chat, used only while it is
   # still a directory inside the workspace: one a workspace that has moved left
   # behind reads as the workspace root, which is where the chat's tools then run.
-  defp load_cwd(id, workspace) do
+  defp load_cwd(id, workspace, allowed) do
     case Elia.Store.load_cwd(id) do
       nil -> nil
-      saved -> resolved_cwd(saved, workspace)
+      saved -> resolved_cwd(saved, workspace, allowed)
     end
   end
 
-  # WD-2, WD-7: the directory the workspace still holds, or nil — which reads
-  # as its root — where it no longer does or where it is that root already.
-  defp resolved_cwd(saved, workspace) do
-    case Elia.Workdir.resolve(saved, workspace, workspace) do
+  # WD-2, WD-7: the directory the chat may still stand in, or nil — which reads
+  # as its root — where it no longer may or where it is that root already.
+  defp resolved_cwd(saved, workspace, allowed) do
+    case Elia.Workdir.resolve(saved, workspace, workspace, allowed: allowed) do
       {:ok, dir} -> if dir == Elia.Workdir.real_root(workspace), do: nil, else: dir
       {:error, _message} -> nil
+    end
+  end
+
+  # WD-14, ISOL-34: the directories a chat may stand in outside its workspace —
+  # the ones its project names (PROJ-60), and only while its jail is on, its own
+  # setting (ISOL-16) and the host's (ISOL-20) both on (WD-5, WD-14).
+  defp allowed_dirs(state), do: allowed_dirs(project(state), settings(state))
+
+  defp allowed_dirs(project, settings) do
+    if Elia.Shell.wanted?(jail: settings.jail) do
+      project |> Elia.Projects.jail_dirs() |> Enum.map(& &1.path)
+    else
+      []
     end
   end
 
@@ -1677,6 +1696,9 @@ defmodule Elia.Agent.Session do
         # shell tools follow it, and its network setting (NET-1), so they follow
         # that too.
         jail: settings(state).jail,
+        # ISOL-34: and the directories the chat's project names, which its jail
+        # binds beside the workspace (PROJ-60).
+        jail_dirs: Elia.Projects.jail_dirs(project(state)),
         network: Elia.Net.effective(settings(state).network, project(state)),
         # TIME-2: the turn's start goes into every step's timing record, so the
         # record needs nothing from the chat's saved term, whose turn entry is

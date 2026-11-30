@@ -54,7 +54,8 @@ genuinely needs the rest of the machine (ISOL-16).
   what ISOL-4 lists — `~/.mix`, the browser cache and the Playwright CLI — are
   never bound, so a credential store is absent whatever path it has, and no
   command can reach it by a path of its own choosing.
-- **ISOL-6** Only the workspace is bound, never its *parent*: a chat's own
+- **ISOL-6** Only the workspace — and the directories its project names
+  (ISOL-34) — is bound, never the workspace's *parent*: a chat's own
   worktree — a directory inside the project's folder (DEPLOY-28) — is bound on
   its own, so the live tree around it, `.elia/sessions` and the other chats'
   worktrees aren't in the jail. When the workspace is the live tree itself
@@ -174,7 +175,8 @@ genuinely needs the rest of the machine (ISOL-16).
 
 - **ISOL-13** The jail holds one **workspace** — the tree a call belongs to, not
   the directory it happens to start in — bound read-write, and never that tree's
-  parent (ISOL-6). What the jail also holds follows the workspace:
+  parent (ISOL-6); the directories the project names are bound beside it
+  (ISOL-34). What the jail also holds follows the workspace:
 
   | The call's workspace | Workspace | Repo git dir | `.elia` |
   | --- | --- | --- | --- |
@@ -188,8 +190,9 @@ genuinely needs the rest of the machine (ISOL-16).
   holds: a call that `cd`s into a subdirectory, and a folder skill's script that
   runs in its own folder (FOLDER-6), are still confined to the workspace they
   belong to, which is what lets such a script read the project it belongs to and
-  nothing else. Elia's data is in no jail at all (ISOL-5, ISOL-6), and nothing a
-  call can reach outside that one tree is bound.
+  nothing else. Elia's data is in no jail at all (ISOL-5, ISOL-6): an entry
+  that would name it is refused rather than bound (PROJ-62), and what a call
+  reaches outside that one tree is only what its project named (ISOL-34).
 
 - **ISOL-14** The deploy's fetch (`mix deps.get` in the live tree, DEPLOY-18)
   and its test run (`Elia.Deploy`, DEPLOY-5) are jailed in the live tree, and no
@@ -199,6 +202,38 @@ genuinely needs the rest of the machine (ISOL-16).
   does, so the `shell` tool jails a call according to the chat
   it runs in. A caller with no chat — the deploy (ISOL-14) — gets the default,
   which is on.
+
+### A project's directories
+
+A jail holds one tree, the workspace (ISOL-13), so a chat whose work needs
+another directory — a shared data set, a checkout beside the project, a folder
+the user keeps elsewhere — had either to turn the jail off and take the whole
+machine with it (ISOL-16) or to do without it. A project can instead name
+directories its chats reach, and those are bound into the jail beside the
+workspace, each read-write or read-only as its entry says (PROJ-60, PROJ-61).
+What a chat finds is then what its project was given, and the settings database,
+the saved conversations and the credentials stay out of the jail exactly as they
+were (ISOL-4, ISOL-5).
+
+- **ISOL-34** The jail of a call binds, beside the workspace (ISOL-13), every
+  directory the project that call belongs to names (PROJ-60), each at its own
+  absolute path (ISOL-3): read-write, or read-only where the entry says so
+  (PROJ-61). It reaches every jailed process of that project — a chat's `shell`
+  command (SHELL-1), a folder skill's script tool (FOLDER-6) and a terminal
+  session (TERM-7, TERM-9) — and a call whose jail belongs to no project
+  (ISOL-14) binds none of them.
+- **ISOL-35** A named directory the host no longer has is skipped, bound with
+  `--bind-try` (ISOL-3), and the command runs as it does without it: an entry
+  whose directory has gone costs the command nothing and never keeps a jail from
+  being built.
+- **ISOL-36** The named directories are bound after the workspace and before the
+  mask over Elia's own data (ISOL-6), so a workspace whose `.elia` is masked
+  keeps it masked whatever a project names: no entry uncovers what the mask
+  hides.
+- **ISOL-37** An entry changes what a jail holds and nothing else: a chat whose
+  jail is off (ISOL-16) and a host that builds none (ISOL-20) run their commands
+  unjailed as they did, and approval (APPR), the working directory (WD) and the
+  workspace root (PROJ-12) are unchanged by it.
 
 ### One mount at a time
 
@@ -313,8 +348,9 @@ business, and what the model can do about it is ask:
 ### Telling the model
 
 - **ISOL-21** The `shell` tool's description and the skill's instructions say
-  that a command runs in a jail by default, that the jail holds the workspace
-  and the toolchain and nothing else, and that the settings database, the saved
+  that a command runs in a jail by default, that the jail holds the workspace,
+  the directories the chat's project names (ISOL-34) and the toolchain and
+  nothing else, and that the settings database, the saved
   conversations and the user's credentials aren't in it — so a command that
   can't find them is expected, not broken (SHELL-8, SHELL-9). They say too that
   a chat whose jail the user turned off (ISOL-16) runs commands unjailed. They
@@ -430,7 +466,10 @@ bubblewrap is missing (ISOL-12).
 
 A chat stores one thing about isolation: `jail: false`, written only while that
 chat's jail is off and dropped when it is turned back on (STORE-1, STORE-25), so
-a chat with the jail on carries no entry and reads as jailed (ISOL-16). Nothing
+a chat with the jail on carries no entry and reads as jailed (ISOL-16). What a
+jail holds beside the workspace is the project's own stored setting (PROJ-60), so
+it is the same for every chat of that project and nothing of it is written with
+the chat. Nothing
 about the jail itself is stored — the namespace, the relay script and whether
 this host can build one at all (ISOL-20) are the running process's. A file an
 older version wrote is read as it is: backward compatible, no migration.
@@ -439,7 +478,8 @@ older version wrote is read as it is: backward compatible, no migration.
 
 `Elia.Shell` (the bubblewrap argv, the one profile and what it holds, the
 environment allowlist, and
-what a jailed command can reach — ISOL-13; `run/2` takes `:jail`),
+what a jailed command can reach — ISOL-13; `run/2` takes `:jail` and
+`:jail_dirs`),
 `Elia.Terminal.Session` (a session's jail is the same argv),
 `Elia.Skills.Shell` (the chat id a command is given, `ELIA_CHAT_ID`, SHELL-14),
 `Elia.Skills.Folder`
@@ -450,6 +490,14 @@ through `Elia.Shell.run/2`, and the deploy's own fetch of the trunk's
 dependencies, DEPLOY-18),
 `Elia.Skills.Tasks` (copy the parent's setting to the child, SUBTASK-30),
 `EliaWeb.ChatLive` (the switch).
+
+`Elia.Projects` (a project's directories, PROJ-60) and `Elia.Projects.JailDirs`
+(their entries' forms and the lines it refuses, PROJ-61, PROJ-62) are read where
+a call is made: `Elia.Agent.Session` puts them in the tool context beside the
+jail setting (ISOL-15), `Elia.Skills.Shell` and `Elia.Skills.Folder` pass them to
+`Elia.Shell.run/2`, `Elia.Skills.Terminal` (the agent's tool) and
+`EliaWeb.TerminalLive` (the page's Start) to a session's argv, and
+`Elia.Shell.jail_args/3` binds them (ISOL-34 to ISOL-36).
 
 Removed with the worktree plumbing: `Elia.Deps` (a worktree's dependency layer —
 nothing layers dependencies any more, DEPLOY-29), `Elia.Shell.Lock` (the
@@ -473,6 +521,11 @@ lock, and `Elia.Deploy`'s worktree administration.
   `Elia.Harness.run_tests/3` jailed, and a call that asks for no jail running
   outside it whatever the chat's setting (ISOL-31) — ISOL-1, ISOL-3, ISOL-5,
   ISOL-6, ISOL-8 to ISOL-10, ISOL-15).
+- `test/elia/command_isolation_test.exs` and `test/elia/shell_test.exs` (a
+  project's directories bound beside the workspace, read-write and read-only,
+  `--bind-try` for one whose directory is gone, the mask over `.elia` still
+  winning, and a jail that belongs to no project binding none — ISOL-34 to
+  ISOL-37).
 - `test/elia/deployment_test.exs` (the deploy's fetch, DEPLOY-18; the jail the
   deploy's own commands run in, ISOL-13, ISOL-14, ISOL-20; a hook and an
   fsmonitor the repository names not run by the harness's own git, ISOL-30).

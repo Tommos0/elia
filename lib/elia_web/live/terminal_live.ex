@@ -12,7 +12,7 @@ defmodule EliaWeb.TerminalLive do
   """
   use EliaWeb, :live_view
 
-  alias Elia.{Agent, Store, Terminal}
+  alias Elia.{Agent, Projects, Store, Terminal}
 
   # TERM-22: the sizes the page offers, from a phone's smallest to a big screen,
   # and the one it opens with.
@@ -78,6 +78,9 @@ defmodule EliaWeb.TerminalLive do
            command: if(command == "", do: nil, else: command),
            workspace: socket.assigns.project.folder,
            jail: jail,
+           # ISOL-34: what the session's jail holds beside that folder — the
+           # directories the project names (PROJ-60), like a command's jail.
+           jail_dirs: Projects.jail_dirs(socket.assigns.project),
            # NET-18: a terminal runs in the network its chat has now, like the
            # jail it has now (TERM-37).
            network: Agent.snapshot(socket.assigns.session_id).settings.network

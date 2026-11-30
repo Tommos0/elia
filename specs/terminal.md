@@ -86,8 +86,8 @@ guardrails: it is the same confinement as a command, held open.
   doesn't take the machine from the UI and the agent loops — the reason the
   wrapper exists (PRIO), and the case it was written for.
 - **TERM-9** What a terminal can reach is what a jailed command in that
-  workspace can reach (ISOL-25), because it is the same jail: the workspace, and
-  never the masked
+  workspace can reach (ISOL-25), because it is the same jail: the workspace, the
+  directories the chat's project names (ISOL-34), and never the masked
   `.elia` (ISOL-6). A chat whose jail the user turned off (ISOL-16) gets an
   unjailed terminal — the user's own machine, on purpose — and both the page
   and the tool's result say so (ISOL-17), at the moment it matters.

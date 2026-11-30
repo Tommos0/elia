@@ -38,6 +38,11 @@ defmodule Elia.Workdir do
   (`.git`, `_build`, `deps` or `.elia` at the root, WS-1, WS-7), which is what
   `cd` asks for while the chat's jail is on (WD-5). It defaults to `false`:
   with the jail off nothing is protected.
+
+  `allowed` is the list of directories the chat's project names (PROJ-60) —
+  passed by the caller only while the chat is jailed. A path whose real location
+  is one of them, or inside one, is accepted where it would otherwise be refused
+  as outside (WD-14, WS-10), since the jail reaches it (ISOL-34).
   """
   @spec resolve(binary(), binary(), binary(), keyword()) ::
           {:ok, binary()} | {:error, binary()}
@@ -52,7 +57,9 @@ defmodule Elia.Workdir do
       real ->
         case Workspace.classify(real, real_root(root)) do
           :outside ->
-            {:error, outside(abs, real)}
+            if allowed?(real, opts),
+              do: existing_directory(real),
+              else: {:error, outside(abs, real)}
 
           :protected ->
             if opts[:protected],
@@ -70,7 +77,13 @@ defmodule Elia.Workdir do
   `cd` result gives, and what a chat is told when it asks where it is (WD-4).
   """
   @spec label(binary(), binary()) :: binary()
-  def label(abs, root), do: Workspace.relative(abs, real_root(root))
+  def label(abs, root) do
+    root = real_root(root)
+
+    # WD-14: a directory outside the workspace has no name under its root, so it
+    # is reported as the path it is; the root itself is `.` (WD-3).
+    if abs == root or inside?(abs, root), do: Workspace.relative(abs, root), else: abs
+  end
 
   @doc """
   The workspace root with its links followed (WS-5): the directory a chat's
@@ -84,6 +97,16 @@ defmodule Elia.Workdir do
       real -> real
     end
   end
+
+  # WD-14, WS-10: the directories the chat's project names, which it may stand
+  # in while it is jailed even though they are outside the workspace.
+  defp allowed?(real, opts) do
+    opts
+    |> Keyword.get(:allowed, [])
+    |> Enum.any?(fn dir -> real == dir or inside?(real, dir) end)
+  end
+
+  defp inside?(path, dir), do: String.starts_with?(path, dir <> "/")
 
   defp existing_directory(real) do
     case File.stat(real) do

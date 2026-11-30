@@ -230,6 +230,46 @@ defmodule EliaWeb.ProjectLiveTest do
     assert Projects.allowlist(project) == ["cdn.example.net"]
   end
 
+  # PROJ-63, PROJ-60, PROJ-62: the project's page carries the directories its
+  # chats' jails hold, one per line — read-only where the line says `ro:` — saved
+  # when its Save is pressed, and a line that names no directory changes nothing
+  # and is named.
+  test "shows and saves a project's jail directories", %{conn: conn} do
+    {:ok, project} = Projects.create("Jailed", make_dir("jail-dirs"))
+    data = make_dir("jail-data")
+    real = Elia.Workspace.real_location(data)
+    {:ok, view, _html} = live(conn, ~p"/p/#{project.id}")
+
+    assert has_element?(view, "#project-jail-dirs-#{project.id}")
+    assert has_element?(view, "#save-project-jail-dirs-#{project.id}")
+
+    view
+    |> form("#project-jail-dirs-form-#{project.id}", %{jail_dirs: "ro:#{data}\n"})
+    |> render_submit()
+
+    assert Projects.jail_dirs(project) == [%{path: real, ro: true}]
+    # The field shows the path as it was stored (PROJ-61).
+    assert has_element?(view, "#project-jail-dirs-#{project.id}", "ro:#{real}")
+    refute has_element?(view, "#project-jail-dirs-error-#{project.id}")
+
+    # PROJ-62: a line that names no directory saves nothing and is named.
+    view
+    |> form("#project-jail-dirs-form-#{project.id}", %{jail_dirs: "#{data}\nnope"})
+    |> render_submit()
+
+    assert has_element?(view, "#project-jail-dirs-error-#{project.id}", "nope")
+    assert Projects.jail_dirs(project) == [%{path: real, ro: true}]
+
+    # PROJ-63: emptying the field names no directory, so the jail holds the
+    # project's folder alone again (ISOL-13).
+    view
+    |> form("#project-jail-dirs-form-#{project.id}", %{jail_dirs: ""})
+    |> render_submit()
+
+    refute has_element?(view, "#project-jail-dirs-error-#{project.id}")
+    assert Projects.jail_dirs(project) == []
+  end
+
   # PROJ-56, DEPLOY-41, DEPLOY-44: a project's folder is a repository of its own
   # (PROJ-36), and its page offers one push of the trunk per remote that folder
   # has configured, each with the standing of `master` against that remote

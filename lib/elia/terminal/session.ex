@@ -223,12 +223,14 @@ defmodule Elia.Terminal.Session do
       )
       |> elem(0)
 
-    {exe, args} =
-      Shell.argv(
-        script(socket, argv, Terminal.tmux()),
-        workspace,
-        Keyword.put(session_opts, :workspace, workspace)
-      )
+    # ISOL-34, TERM-7: the session's jail holds what a command's jail holds,
+    # the directories the chat's project names (PROJ-60) included.
+    argv_opts =
+      session_opts
+      |> Keyword.put(:workspace, workspace)
+      |> Keyword.put(:jail_dirs, Keyword.get(opts, :jail_dirs, []))
+
+    {exe, args} = Shell.argv(script(socket, argv, Terminal.tmux()), workspace, argv_opts)
 
     port =
       Port.open({:spawn_executable, exe}, [

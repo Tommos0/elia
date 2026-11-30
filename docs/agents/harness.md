@@ -70,6 +70,28 @@ Specs: `specs/deployment.md`, `specs/hot-reload.md`, `specs/verification.md`, `s
 - Before drafting a spec change, run `bin/reserve <PREFIX> <count>` (SPEC-19 to SPEC-25): it prints the IDs to draft with and reserves each by making an empty directory under `elia-reservations/` in the repository's git directory (`git rev-parse --git-common-dir`). For a chat that is the live tree's `.git`, shared with every worktree of the project, which is what makes the reservation one every chat reads (SPEC-21) and what keeps it out of `git status --porcelain` (SPEC-22).
 - A chat's jailed command reaches that store only because the jail binds the repository's git directory behind a worktree's `.git` pointer file (ISOL-4) — and it does that only when the workspace is inside the runtime root. A probe run with `runtime_root` at the worktree itself takes the "another project" branch of `Elia.Shell`'s bind list and binds no git directory, so a jailed `git` there fails with `fatal: not a git repository` and a reservation quietly falls back to the corpus (SPEC-25). Point `runtime_root` at the live tree when testing this, as `Elia.CommandIsolationTest`'s chat-worktree describe block does.
 
+## The directories a project's jail holds
+
+- A project names the directories its chats' jails hold beside the workspace
+  (PROJ-60, ISOL-34): `Elia.Projects.jail_dirs/1` reads the stored list and
+  `Elia.Projects.JailDirs` parses the page's lines (`ro:` in front for
+  read-only), refusing Elia's own data and the settings database and any
+  directory that holds either (PROJ-61, PROJ-62). The paths flow as `ctx[:jail_dirs]`
+  — `Elia.Agent.Session` puts them in the tool context from the chat's project —
+  into `Elia.Shell.run/2`'s `:jail_dirs`, which `Elia.Shell.jail_args/3` binds
+  *after* the workspace and *before* the mask over a live tree's `.elia`, so the
+  mask always wins (ISOL-36). A terminal's session takes the same option
+  (`Elia.Terminal.start/2`), and `Elia.Skills.Folder` passes it for a script tool.
+- A caller that carries a `nil` where a list belongs (`ctx[:jail_dirs]` with no
+  project) must not break the argv: `jail_dir_args/1` wraps whatever it gets, and
+  a `nil` binds nothing. Worth knowing because `Keyword.get(opts, :jail_dirs, [])`
+  returns the `nil` when the key *is* there and holds one.
+- `cd` into one of those directories while the chat is jailed (WD-14, WS-10) goes
+  through `Elia.Workdir.resolve/4`'s `:allowed` option, which the session fills
+  from the same list and only while the jail is on. Every other path judge — the
+  Files page, a folder skill's instruction read, the `image` skill — still calls
+  such a path `:outside` (WS-1, WS-8); don't "fix" that without a spec.
+
 ## Editing a requirement
 
 A requirement can carry its retirement reason in the same entry as its text —

@@ -188,6 +188,9 @@ defmodule Elia.Skills.Terminal do
            command: command(input),
            workspace: workspace(ctx),
            jail: jail_on,
+           # ISOL-34: the session's jail holds the directories the chat's project
+           # names (PROJ-60), as a command's jail does.
+           jail_dirs: Elia.Projects.jail_dirs(ctx[:project]),
            # SECRET-5: a terminal is a command of the chat's, so it gets the
            # project's secrets in its environment as a `shell` call does.
            env: Elia.Secrets.variables(ctx[:project])

@@ -66,10 +66,18 @@ is read.
   cannot turn a protected target into an ordinary one.
 - **WS-8** A path whose real location (WS-5) is `:outside` the workspace is
   treated as outside however it is written, so a path inside the workspace that
-  resolves out of it is refused as an outside path (WD-5, SKILL-17, FLINK-5).
+  resolves out of it is refused as an outside path (WD-5, SKILL-17, FLINK-5),
+  except by `cd` where WS-10 says otherwise.
 - **WS-9** A path with no real location (WS-6) — a link chain past the bound, or
   a loop — is refused, naming the path, by every host-side read that judges a
   path, rather than treated as a path inside the workspace.
+
+- **WS-10** A path whose real location (WS-5) is a directory the chat's project
+  names (PROJ-60), or a directory inside one, is one `cd` accepts while the chat
+  is jailed (WD-14), though it stays an `:outside` path (WS-1, WS-8) for every
+  other caller that judges a path — a folder skill's instruction read (SKILL-17),
+  the Files page (FLINK-5) and the `image` skill's look (VISION-13) — and it is
+  judged by its real location (WS-5) as any path is.
 
 ## Out of scope
 
@@ -95,15 +103,16 @@ deliberately leaves out.
 
 `Elia.Workspace` (the classes of WS-1, and `real_location/1` for where a path
 lands — WS-5), with the callers that judge a path by its referent:
-`Elia.Workdir` (`cd`, WD-5) and `Elia.Skills` (SKILL-17, SKILL-18).
+`Elia.Workdir` (`cd`, WD-5, and the directories the chat's project names it
+accepts, WS-10) and `Elia.Skills` (SKILL-17, SKILL-18).
 
 ## Tests
 
 - `test/elia/self_modification_test.exs` (each class a path can be, a `..` and a
   link resolved before it is judged, a path that isn't there, the real
   location of a path, a link chain at and past the bound, a path judged by where
-  it lands when that is protected, outside or unresolvable — WS-1 to WS-3, WS-5
-  to WS-9).
+  it lands when that is protected, outside or unresolvable, and a directory the
+  chat's project names — WS-1 to WS-3, WS-5 to WS-10).
 - `test/elia/deployment_test.exs` (the workspace root, and the live tree Elia's
   own data and skills folder live under — WS-4).
 - `test/elia_web/file_links_test.exs` (the class a mentioned path falls in,

@@ -167,6 +167,9 @@ defmodule Elia.Skills.Folder do
         # so the script can read the project it belongs to and nothing else.
         cd: dir,
         workspace: workspace(ctx),
+        # ISOL-34: a script's jail holds what the chat's does, the directories
+        # its project names included (PROJ-60).
+        jail_dirs: ctx[:jail_dirs],
         env: env,
         timeout: timeout,
         jail: ctx[:jail],

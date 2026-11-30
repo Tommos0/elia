@@ -32,20 +32,21 @@ standing somewhere else.
   directory in the form of WD-3, so a chat can ask where it is.
 - **WD-5** `cd` fails, changing nothing and naming the path and the reason, when
   the path does not exist, is not a directory, has no real location (WS-6),
-  or whose real location (WS-5) is outside the workspace (WS-8). While the
-  chat's jail is on — its own jail setting (ISOL-16) and the host's (ISOL-20)
-  both on — it also fails when the path's real location is a protected path:
-  `.git`, `_build`, `deps` or `.elia` at the workspace root, or anything under
-  one (WS-1, WS-7). While the jail is off nothing is protected, and `cd` into
-  those is allowed.
+  or whose real location (WS-5) is outside the workspace (WS-8), except a
+  directory the chat's project names while the chat is jailed (WD-14, WS-10).
+  While the chat's jail is on — its own jail setting (ISOL-16) and the host's
+  (ISOL-20) both on — it also fails when the path's real location is a
+  protected path: `.git`, `_build`, `deps` or `.elia` at the workspace root, or
+  anything under one (WS-1, WS-7). While the jail is off nothing is protected,
+  and `cd` into those is allowed.
 - **WD-6** `cd` never needs approval: it changes no file and grants no reach of
   its own, since a command's reach is its jail (ISOL-13) — which binds the
   chat's workspace and not the directory the command starts in — and the path
   `cd` itself is given is judged (WD-5).
-- **WD-7** A saved working directory that is no longer a directory inside the
-  chat's workspace — what a workspace that has moved leaves behind — reads as
-  the workspace root when the chat loads, and a chat working in its workspace
-  root carries no `cwd` entry at all (STORE-46).
+- **WD-7** A saved working directory that is no longer a directory the chat may
+  stand in — one inside the chat's workspace, or one its project names while the
+  chat is jailed (WD-14) — reads as the workspace root when the chat loads, and a
+  chat working in its workspace root carries no `cwd` entry at all (STORE-46).
 - ~~**WD-8** A relative path given to a file tool resolves against the working
   directory (FILE-1), while what the tools return keeps naming paths relative
   to the workspace root (FILE-9, FILE-15, FILE-26), so a result reads the same
@@ -57,7 +58,9 @@ standing somewhere else.
   as it was when the step began, so a `cd` never moves a call of its own step.
 - **WD-11** The `workdir` skill's instructions and the `cd` tool's description
   say what the working directory is, that a relative path resolves against it,
-  and that `cd` changes it and needs no approval (WD-6); the `shell` skill's
+  and that `cd` changes it and needs no approval (WD-6), and that a directory
+  outside the workspace is refused except one the chat's project names while it
+  is jailed (WD-14); the `shell` skill's
   instructions and the `shell` tool's description say that a command runs in it
   (SHELL-2).
 - **WD-12** `cd` called with no chat to change the directory of returns an error
@@ -68,6 +71,14 @@ standing somewhere else.
   workspace root (WD-3's form), so a result reads the same wherever the chat
   stands. What a path may name is unchanged: the look judges the path it is
   given as one of the chat's workspace (WS-8, VISION-13).
+
+- **WD-14** `cd` also accepts a path whose real location (WS-5) is a directory
+  the chat's project names (PROJ-60), or a directory inside one, while the chat
+  is jailed: the jail reaches it (ISOL-34, WS-10), so a chat may stand there and
+  its commands run there (WD-9). The path is judged by its real location as any
+  other is (WD-5, WS-5), and what `cd` answers with is that path itself, the
+  form of WD-3 being a name under the workspace root and it has none. With the
+  jail off the workspace is the limit it was.
 
 ## Stored data
 
@@ -93,6 +104,11 @@ the file changes shape, and no other stored data is read or written.
   working directory, a `cd` card keeps the default icon and reads `Using cd`
   (UI-15), and its calls count under "Other tools" in the context breakdown
   (CTX-5).
+- A picture in a directory the chat's project names: the `image` skill's look
+  judges the path it is given as one of the chat's workspace (VISION-13), which
+  is also what the path it records is relative to (WD-3, WD-13), so the look
+  refuses such a path as an outside one (WS-8, WS-10) even where a command the
+  chat runs may read the file.
 - `cd` is not a shell: there is no `~`, no globbing, no `-` for the previous
   directory and no environment. It names one directory, and a chat that wants a
   shell's own `cd` has the terminal for it.
@@ -101,7 +117,8 @@ the file changes shape, and no other stored data is read or written.
 
 `Elia.Workdir` (the working directory of a tool call's context, and the
 resolution and refusal of WD-5, told by its caller whether protected paths are
-refused), `Elia.Skills.Workdir` (the skill and its `cd`
+refused and which directories the chat's project names — so a jailed chat may
+stand in one of them, WD-14), `Elia.Skills.Workdir` (the skill and its `cd`
 tool), `Elia.Agent.Session` (the `:cwd` state, `{:set_cwd, path}` and `:cwd`
 calls, saving and loading of WD-2 and WD-7) with `Elia.Agent.set_cwd/2`, and
 `Elia.Store`'s `cwd:` option and `load_cwd/1` (STORE-46). The callers that
@@ -114,8 +131,9 @@ working directory from the session at the start of each step (WD-10).
 
 - `test/elia/working_directory_test.exs` (the context's working directory, the
   shell resolving through it, `cd` setting it and reporting it, each refusal,
-  its persistence across a session and a restart, the step boundary and the
-  instructions — WD-1 to WD-7, WD-9 to WD-12, and the stored key of STORE-46).
+  its persistence across a session and a restart, the step boundary, the
+  instructions and a directory the chat's project names while it is jailed —
+  WD-1 to WD-7, WD-9 to WD-12, WD-14, and the stored key of STORE-46).
 - `test/elia/skills/image_test.exs` (the look resolving a relative path through
   the chat's working directory while what it records stays the workspace's own
   path — WD-13).

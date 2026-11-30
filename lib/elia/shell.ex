@@ -324,7 +324,7 @@ defmodule Elia.Shell do
   ## The jail
 
   defp jail_args(script, cd, opts) do
-    binds = bind_args(workspace(cd, opts))
+    binds = bind_args(workspace(cd, opts), opts)
 
     [
       "--die-with-parent",
@@ -483,33 +483,51 @@ defmodule Elia.Shell do
   end
 
   # ISOL-13: what the jail holds follows from the workspace the call belongs to —
-  # the tree itself, bound read-write, and never its parent (ISOL-6).
-  defp bind_args(workspace) do
+  # the tree itself, bound read-write, and never its parent (ISOL-6) — and from
+  # the directories the call's project names (ISOL-34), bound after it.
+  defp bind_args(workspace, opts) do
     live = Workspace.real_location(Workspace.runtime_root())
     real = Workspace.real_location(workspace)
 
     cond do
       real == :unresolvable ->
-        ["--bind", workspace, workspace]
+        ["--bind", workspace, workspace] ++ jail_dir_args(opts)
 
       real == live ->
         # The live tree itself, for a chat that works in it (DEPLOY-1) and for
         # the deploy's own steps (ISOL-14). Elia's data is masked with an empty
         # tmpfs *after* the tree is bound — bubblewrap mounts in argument order,
-        # so the mask wins (ISOL-6).
-        ["--bind", workspace, workspace] ++ mask_args(workspace)
+        # so the mask wins (ISOL-6) — and the project's own directories are bound
+        # before that mask for the same reason (ISOL-36).
+        ["--bind", workspace, workspace] ++ jail_dir_args(opts) ++ mask_args(workspace)
 
       inside?(real, live) ->
         # A worktree a chat made inside the live tree (DEPLOY-28): its own tree
         # and the repository's git directory behind its `.git` pointer file
         # (ISOL-4) — the live tree around it is not bound, so `.elia/sessions`
         # and the other chats' worktrees are not in the jail (ISOL-6).
-        ["--bind", workspace, workspace] ++ git_args(workspace)
+        ["--bind", workspace, workspace] ++ jail_dir_args(opts) ++ git_args(workspace)
 
       true ->
-        # Another project (PROJ-12): its own folder is all it needs.
-        ["--bind", workspace, workspace]
+        # Another project (PROJ-12): its own folder is all it needs, and the
+        # directories it names (ISOL-34).
+        ["--bind", workspace, workspace] ++ jail_dir_args(opts)
     end
+  end
+
+  # ISOL-34, ISOL-35: the directories the call's project names (PROJ-60), each
+  # bound at its own path — read-write, or read-only where its entry says so —
+  # and skipped rather than failing where the host no longer has it. A call
+  # whose jail belongs to no project names none, so it binds none.
+  defp jail_dir_args(opts) do
+    opts
+    |> Keyword.get(:jail_dirs)
+    |> List.wrap()
+    |> Enum.flat_map(fn
+      %{path: path, ro: true} -> ["--ro-bind-try", path, path]
+      %{path: path} -> ["--bind-try", path, path]
+      _other -> []
+    end)
   end
 
   # Elia's data under the live tree is masked with an empty tmpfs (ISOL-6): the

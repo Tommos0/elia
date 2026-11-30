@@ -30,6 +30,7 @@ defmodule EliaWeb.ProjectLive do
        page_title: "Project",
        limit: @chat_page,
        allowlist_error: nil,
+       jail_dirs_error: nil,
        # PROJ-56 to PROJ-58: the remotes the folder has configured, how the
        # trunk stands against each, which push of this page's own is running and
        # what the last one did. All four are read or reset when a project loads
@@ -85,6 +86,22 @@ defmodule EliaWeb.ProjectLive do
 
       {:error, entry} ->
         {:noreply, assign(socket, allowlist_error: allowlist_error(entry))}
+    end
+  end
+
+  # PROJ-63: the directories the project's chats' jails hold, saved when Save is
+  # pressed. A line that is refused changes nothing and the page names it and why
+  # (PROJ-62).
+  def handle_event("save_jail_dirs", %{"jail_dirs" => text}, socket) do
+    case Projects.set_jail_dirs(socket.assigns.project, text) do
+      {:ok, project} ->
+        # The project the save returns carries the entries it stored (PROJ-60),
+        # so the field shows them as they were stored and the page is drawn
+        # again.
+        {:noreply, assign(socket, project: project, jail_dirs_error: nil)}
+
+      {:error, message} ->
+        {:noreply, assign(socket, jail_dirs_error: message)}
     end
   end
 
@@ -158,6 +175,17 @@ defmodule EliaWeb.ProjectLive do
   end
 
   def handle_info(:tick, socket), do: {:noreply, assign(socket, now: DateTime.utc_now())}
+
+  # PROJ-63: the project's entries as the field shows them — the path as it was
+  # stored (PROJ-61), with `ro:` in front of the ones bound read-only.
+  defp jail_dirs_lines(project) do
+    project
+    |> Projects.jail_dirs()
+    |> Enum.map_join("\n", fn
+      %{path: path, ro: true} -> "ro:" <> path
+      %{path: path} -> path
+    end)
+  end
 
   defp allowlist_error(entry) do
     "#{inspect(entry)} is not a host, a *.suffix or one of those with a port."
@@ -591,6 +619,49 @@ defmodule EliaWeb.ProjectLive do
                 class="mt-3 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-content transition hover:brightness-110 active:scale-95"
               >
                 Save allowlist
+              </button>
+            </.form>
+          </section>
+
+          <%!-- PROJ-63, ISOL-34: the directories this project's chats' jails hold
+          beside the project's folder, one per line, saved when Save is pressed.
+          --%>
+          <section class="mt-4 rounded-2xl border border-base-300 p-5">
+            <h2 class="font-medium">Directories in the jail</h2>
+            <p class="mt-1 text-xs text-base-content/60">
+              Directories this project's chats reach inside their jail, one per line: the
+              absolute path of a directory, or the same with <code>ro:</code> in front of it
+              to bind it read-only. The project's own folder is always there. Empty means
+              their jails hold nothing beside it.
+            </p>
+            <.form
+              for={%{}}
+              id={"project-jail-dirs-form-#{@project.id}"}
+              phx-submit="save_jail_dirs"
+              class="mt-3"
+            >
+              <textarea
+                id={"project-jail-dirs-#{@project.id}"}
+                name="jail_dirs"
+                rows="3"
+                class="w-full rounded-lg border border-base-300 bg-base-100 p-2 font-mono text-xs"
+                placeholder="/srv/data&#10;ro:/mnt/reference"
+              >{jail_dirs_lines(@project)}</textarea>
+              <p
+                :if={@jail_dirs_error}
+                id={"project-jail-dirs-error-#{@project.id}"}
+                role="alert"
+                class="mt-2 flex items-center gap-2 rounded-lg bg-error/10 px-3 py-2 text-xs text-error"
+              >
+                <.icon name="hero-exclamation-triangle" class="size-4 shrink-0" />
+                {@jail_dirs_error}
+              </p>
+              <button
+                type="submit"
+                id={"save-project-jail-dirs-#{@project.id}"}
+                class="mt-3 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-content transition hover:brightness-110 active:scale-95"
+              >
+                Save directories
               </button>
             </.form>
           </section>

@@ -15,6 +15,7 @@ defmodule Elia.Projects do
   """
 
   alias Elia.Net.Allowlist
+  alias Elia.Projects.JailDirs
   alias Elia.{Agent, Settings, Workspace}
 
   @version 1
@@ -24,6 +25,7 @@ defmodule Elia.Projects do
   @default_root "~/elia-projects"
   @color_key :harness_project_color
   @allowlist_key :harness_project_allowlist
+  @jail_dirs_key :harness_project_jail_dirs
 
   # PROJ-42: the colours a project can be. A project stores a name; the hex is
   # what the interface paints, and each one is dark enough to take white text.
@@ -44,6 +46,7 @@ defmodule Elia.Projects do
           folder: binary(),
           color: binary() | nil,
           allowlist: [binary()],
+          jail_dirs: [JailDirs.entry()],
           harness?: boolean()
         }
 
@@ -74,6 +77,7 @@ defmodule Elia.Projects do
       folder: Workspace.runtime_root(),
       color: stored_color_name(Settings.get(@color_key)),
       allowlist: harness_allowlist(),
+      jail_dirs: harness_jail_dirs(),
       harness?: true
     }
   end
@@ -196,6 +200,45 @@ defmodule Elia.Projects do
   def add_allowlist(project, entries) do
     with {:ok, hosts} <- Allowlist.parse(entries) do
       set_allowlist(project, Enum.uniq(allowlist(project) ++ hosts))
+    end
+  end
+
+  @doc """
+  A project's directories (PROJ-60, ISOL-34): what its chats' jails hold beside
+  the workspace, each entry the absolute path of a directory and whether it is
+  bound read-only. A project that names none has an empty list.
+  """
+  @spec jail_dirs(t() | binary()) :: [JailDirs.entry()]
+  def jail_dirs(%{id: id}), do: jail_dirs(id)
+
+  def jail_dirs(id) when is_binary(id) do
+    case get(id) do
+      %{jail_dirs: entries} -> JailDirs.clean(entries)
+      _none -> []
+    end
+  end
+
+  def jail_dirs(_other), do: []
+
+  @doc """
+  Stores a project's directories from the text of the page's field (PROJ-61,
+  PROJ-63) and returns them as `{:ok, project}`; a line that is refused is
+  `{:error, message}` naming the line and why, and the project keeps the list it
+  had (PROJ-62). Elia's own project takes one like any other, in the settings
+  database.
+  """
+  @spec set_jail_dirs(t(), term()) :: {:ok, t()} | {:error, binary()}
+  def set_jail_dirs(%{id: @harness_id}, text) do
+    with {:ok, entries} <- JailDirs.parse(text) do
+      store_harness_jail_dirs(entries)
+      {:ok, Map.put(harness(), :jail_dirs, entries)}
+    end
+  end
+
+  def set_jail_dirs(%{id: id} = project, text) do
+    with {:ok, entries} <- JailDirs.parse(text) do
+      save(Enum.map(read(), &put_jail_dirs(&1, id, entries)))
+      {:ok, Map.put(project, :jail_dirs, entries)}
     end
   end
 
@@ -403,6 +446,9 @@ defmodule Elia.Projects do
       # PROJ-1, PROJ-49: and no hosts, so its chats reach nothing until one is
       # allowed (NET-10).
       allowlist: [],
+      # PROJ-1, PROJ-60: and no directories of its own, so its chats' jails hold
+      # its folder and nothing else (ISOL-13, ISOL-34).
+      jail_dirs: [],
       harness?: false
     }
   end
@@ -554,10 +600,15 @@ defmodule Elia.Projects do
     |> Map.put(:harness?, false)
     |> Map.update(:color, nil, &stored_color_name/1)
     |> Map.update(:allowlist, [], &Allowlist.clean/1)
+    |> Map.update(:jail_dirs, [], &JailDirs.clean/1)
   end
 
   defp put_allowlist(stored, id, hosts) do
     if stored.id == id, do: Map.put(stored, :allowlist, hosts), else: stored
+  end
+
+  defp put_jail_dirs(stored, id, entries) do
+    if stored.id == id, do: Map.put(stored, :jail_dirs, entries), else: stored
   end
 
   defp put_color(stored, id, name) do
@@ -596,6 +647,12 @@ defmodule Elia.Projects do
   # database, where the registry file cannot hold it (PROJ-3).
   defp harness_allowlist, do: Allowlist.clean(Settings.get(@allowlist_key))
   defp store_harness_allowlist(hosts), do: Settings.put(@allowlist_key, hosts)
+
+  # PROJ-60: like the colour and the allowlist above, Elia's own directories
+  # live in the settings database, where the registry file cannot hold them
+  # (PROJ-3). A database written before the key existed holds none.
+  defp harness_jail_dirs, do: JailDirs.clean(Settings.get(@jail_dirs_key))
+  defp store_harness_jail_dirs(entries), do: Settings.put(@jail_dirs_key, entries)
 
   defp save(projects) do
     File.mkdir_p!(Workspace.data_dir())

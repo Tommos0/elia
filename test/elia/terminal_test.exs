@@ -420,6 +420,43 @@ defmodule Elia.TerminalTest do
   # TERM-2, TERM-7: a session's jail is built from the chat's workspace, by the
   # same `Elia.Shell.argv/3` a command runs with (ISOL-13) — so the app in the
   # pane reaches the whole workspace and nothing around it.
+  # TERM-7, TERM-9, ISOL-34: the directories the chat's project names (PROJ-60)
+  # are bound into the session's jail as they are into a command's, so the app in
+  # the pane reaches a named directory — and nothing it did not name.
+  test "a jailed session's jail holds the directories its project names",
+       %{id: id, dir: dir} do
+    if Elia.Shell.available?() do
+      previous = Application.get_env(:elia, Elia.Shell)
+      Application.put_env(:elia, Elia.Shell, jail: true)
+      on_exit(fn -> Application.put_env(:elia, Elia.Shell, previous) end)
+
+      named = Path.join(System.tmp_dir!(), "elia-named-#{id}")
+      other = Path.join(System.tmp_dir!(), "elia-other-#{id}")
+      File.mkdir_p!(named)
+      File.mkdir_p!(other)
+      File.write!(Path.join(named, "note.txt"), "NAMEDCONTENT\n")
+      File.write!(Path.join(other, "secret"), "SECRETCONTENT\n")
+      on_exit(fn -> File.rm_rf!(named) end)
+      on_exit(fn -> File.rm_rf!(other) end)
+
+      assert {:ok, _} =
+               Terminal.start(id,
+                 command:
+                   "cat #{named}/note.txt; cat #{other}/secret 2>&1; " <>
+                     "printf 'done\\n'; sleep 60",
+                 workspace: dir,
+                 jail: true,
+                 jail_dirs: [%{path: named, ro: true}]
+               )
+
+      :ok = Terminal.subscribe(id)
+      output = collect_until("done")
+
+      assert output =~ "NAMEDCONTENT"
+      refute output =~ "SECRETCONTENT"
+    end
+  end
+
   test "a jailed session's jail holds the whole workspace", %{id: id, dir: dir} do
     if Elia.Shell.available?() do
       previous = Application.get_env(:elia, Elia.Shell)
