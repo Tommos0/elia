@@ -55,6 +55,15 @@ Reference code: `lib/elia_web/live/chat_live.ex` (chat, streams, hooks, `to_form
 
 - Use `<.link navigate={...}>` / `<.link patch={...}>` and `push_navigate` / `push_patch`. **Never** use `live_redirect` or `live_patch` — nor a raw `<a navigate={...}>`: HEEx renders an unknown attribute as it is written, so the tag comes out as `navigate="/operator"` with **no `href`** at all, which a plain HTML response follows nowhere and a test asking for `[href=...]` never finds. The link every page uses to reach another is `<.link navigate>` (it renders the `href` too).
 - Avoid LiveComponents unless you have a specific need.
+- A template that reads a value for itself — `Elia.Store.load_jail(chat.id)`
+  inside HEEx — is **not** re-rendered when that value changes: LiveView's
+  change tracking compares the assigns a template reads, and a call it makes
+  itself is invisible to it. So a fact a page keeps must be in an assign, built
+  where the page's state is built (`Elia.Terminal.running_ids/0` for the
+  terminal mark, UI-111) and re-read in the `handle_info/2` for the event that
+  changes it. The unjailed mark hit this: a row reading the store in its
+  template kept the mark after the jail was turned back on, and only lost it on
+  a reload, until the flag came from the list's own state (ISOL-41, UI-115).
 
 ### Streams
 

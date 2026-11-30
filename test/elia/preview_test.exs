@@ -103,6 +103,29 @@ defmodule Elia.PreviewTest do
     end
   end
 
+  # PREVIEW-19
+  describe "the chat whose jail is off" do
+    test "is fixed, and `@unjailed` stands for it" do
+      assert Preview.unjailed_id() == "preview-unjailed"
+      assert Preview.unjailed_path() == "/c/preview-unjailed"
+      assert Preview.resolve_path("@unjailed") == "/c/preview-unjailed"
+    end
+
+    # PREVIEW-19: the chat is seeded by `seed/0` with its jail off — the setting
+    # a row reads to mark it (ISOL-41, UI-115) — and saved before the sample
+    # chat, so that one is still the newest (PREVIEW-10).
+    test "is seeded with its jail off, before the sample chat" do
+      id = Preview.unjailed_id()
+      on_exit(fn -> Elia.Store.delete(id) end)
+
+      assert Preview.seed() == :ok
+
+      assert Elia.Store.load_jail(id) == false
+      assert Enum.any?(Elia.Store.list(1000), &(&1.id == id))
+      assert Preview.sample_id() in Enum.map(Elia.Store.list(1000), & &1.id)
+    end
+  end
+
   # PREVIEW-13
   describe "the colour scheme a preview emulates" do
     test "is the one `ELIA_PREVIEW_THEME` names" do

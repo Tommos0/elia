@@ -72,6 +72,12 @@ defmodule Elia.Preview do
   @terminal_title "Terminal chat"
   @terminal_command "sleep 900"
 
+  # PREVIEW-19: the sample chat whose jail is off, so a picture shows the mark a
+  # chat whose commands run unjailed carries (ISOL-41, UI-115). A fixed id for
+  # the same reason as the sample chat's.
+  @unjailed_id "preview-unjailed"
+  @unjailed_title "Unjailed chat"
+
   @doc "The dir a workspace's previews are written to, under `root` (PREVIEW-4)."
   @spec dir(binary()) :: binary()
   def dir(root \\ Workspace.root()), do: Path.join(root, @dir)
@@ -147,6 +153,14 @@ defmodule Elia.Preview do
   @spec terminal_path() :: binary()
   def terminal_path, do: "/c/" <> @terminal_id
 
+  @doc "The chat whose jail is off's id (PREVIEW-19)."
+  @spec unjailed_id() :: binary()
+  def unjailed_id, do: @unjailed_id
+
+  @doc "The chat whose jail is off's path in the app (PREVIEW-19)."
+  @spec unjailed_path() :: binary()
+  def unjailed_path, do: "/c/" <> @unjailed_id
+
   @doc """
   Saves the sample chat whose terminal is running and starts that terminal
   (PREVIEW-17): a real session through the app's own terminal (TERM-1) in the
@@ -174,15 +188,16 @@ defmodule Elia.Preview do
 
   @doc """
   What a preview's argument means as a path: `@chat` is the sample chat, `@ask`
-  the paused-question chat, `@terminal` the chat with a terminal running and
-  `@subtasks` the chat with sub-tasks (PREVIEW-11, PREVIEW-15, PREVIEW-17,
-  PREVIEW-18).
+  the paused-question chat, `@terminal` the chat with a terminal running,
+  `@subtasks` the chat with sub-tasks and `@unjailed` the chat whose jail is off
+  (PREVIEW-11, PREVIEW-15, PREVIEW-17, PREVIEW-18, PREVIEW-19).
   """
   @spec resolve_path(binary()) :: binary()
   def resolve_path("@chat"), do: sample_path()
   def resolve_path("@ask"), do: question_path()
   def resolve_path("@terminal"), do: terminal_path()
   def resolve_path("@subtasks"), do: subtasks_path()
+  def resolve_path("@unjailed"), do: unjailed_path()
   def resolve_path(path), do: path
 
   @doc """
@@ -264,15 +279,30 @@ defmodule Elia.Preview do
 
   @doc """
   Saves the sample chats into the app's own data, so the pages a preview takes a
-  picture of have something to render (PREVIEW-10, PREVIEW-16). Their workspace
-  is the one the preview runs in (PREVIEW-2), so no other data is touched.
+  picture of have something to render (PREVIEW-10, PREVIEW-16, PREVIEW-19). Their
+  workspace is the one the preview runs in (PREVIEW-2), so no other data is
+  touched.
   """
   @spec seed() :: :ok | {:error, term()}
   def seed do
     with :ok <- seed_page(),
+         :ok <- seed_unjailed(),
          :ok <- seed_subtasks() do
       Store.save(@sample_id, sample_messages(), title: @sample_title)
     end
+  end
+
+  # PREVIEW-19: an ordinary sample chat whose jail is off, saved before the
+  # sub-tasks' parent — which stays near the top of the list (PREVIEW-18) — and
+  # before the sample chat, so that one is still the newest (PREVIEW-10) and the
+  # chat with a terminal running is newer still (PREVIEW-17), while this one is
+  # among the rows "Recent chats" shows (DASH-7) and the list's first page
+  # (UI-4).
+  defp seed_unjailed do
+    Store.save(@unjailed_id, [Message.user("Runs its commands unjailed.")],
+      title: @unjailed_title,
+      jail: false
+    )
   end
 
   # PREVIEW-18: a chat with two sub-tasks of its own (STORE-16, STORE-17), saved

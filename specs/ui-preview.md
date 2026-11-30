@@ -165,6 +165,19 @@ live tree's saved chats are never touched.
   newest one (PREVIEW-16). Like the rest of the sample data they belong to the
   workspace the preview runs in (PREVIEW-2).
 
+- **PREVIEW-19** A preview also seeds a chat whose jail is off, so a picture
+  shows the mark a chat whose commands run unjailed carries (ISOL-41, UI-115)
+  rather than the feature being reasoned about. It is an ordinary saved chat with
+  a fixed id (`preview-unjailed`) and a title of its own, saved with the rest of
+  the sample chats (PREVIEW-2, PREVIEW-10) and *before* the sub-tasks' parent —
+  which keeps its place near the top of the list (PREVIEW-18) — and before the
+  sample chat, so the sample chat is still the newest one (PREVIEW-10) and the
+  chat with a terminal running is newer still (PREVIEW-17), while this one is
+  among the rows a picture
+  of the dashboard shows under "Recent chats" (DASH-7) and in the chat list's
+  first page (UI-4). Its path is also an argument a preview takes (`@unjailed`,
+  PREVIEW-11).
+
 ### Showing a preview in the chat
 
 - **PREVIEW-7** The running app serves an image a preview wrote:
@@ -262,7 +275,7 @@ CLI is not among them — it is user-wide, installed once for the user
   the sample chat, PREVIEW-10 - PREVIEW-11; the paused question's id, path and
   input, PREVIEW-15; the chats seeded past the list's first page, PREVIEW-16;
   the chat with a terminal running, PREVIEW-17; the chat with sub-tasks and
-  their ids and paths, PREVIEW-18).
+  their ids and paths, PREVIEW-18; the chat whose jail is off, PREVIEW-19).
 - `test/elia_web/browser/preview_test.exs` (a preview run itself: the paths it
   writes and its report, the theme and width it emulates, the sample chat as a
   saved chat, its own tag — PREVIEW-1 to PREVIEW-3, PREVIEW-5, PREVIEW-6,
