@@ -53,7 +53,7 @@ Reference code: `lib/elia_web/live/chat_live.ex` (chat, streams, hooks, `to_form
 
 ## LiveView
 
-- Use `<.link navigate={...}>` / `<.link patch={...}>` and `push_navigate` / `push_patch`. **Never** use `live_redirect` or `live_patch`.
+- Use `<.link navigate={...}>` / `<.link patch={...}>` and `push_navigate` / `push_patch`. **Never** use `live_redirect` or `live_patch` — nor a raw `<a navigate={...}>`: HEEx renders an unknown attribute as it is written, so the tag comes out as `navigate="/operator"` with **no `href`** at all, which a plain HTML response follows nowhere and a test asking for `[href=...]` never finds. The link every page uses to reach another is `<.link navigate>` (it renders the `href` too).
 - Avoid LiveComponents unless you have a specific need.
 
 ### Streams

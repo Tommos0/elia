@@ -5,13 +5,14 @@ defmodule Elia.EliaApiTest do
   use EliaWeb.ConnCase, async: false
 
   alias Elia.Api.{Config, Tools}
-  alias Elia.{Agent, FakeLLM, Projects, Settings, Skills, Store}
+  alias Elia.{Agent, FakeLLM, OperatorLog, Projects, Settings, Skills, Store}
   alias Elia.LLM.Message
 
   @moduletag timeout: 120_000
 
   setup do
     start_supervised!(FakeLLM)
+    OperatorLog.clear()
 
     # Every test makes its own operator chat and its own token, and cleans up
     # after itself: the chats saved while it ran, and the sessions of them.
@@ -20,6 +21,7 @@ defmodule Elia.EliaApiTest do
 
     on_exit(fn ->
       Settings.delete(:elia_api)
+      OperatorLog.clear()
 
       for entry <- Store.list(1000), not MapSet.member?(before, entry.id) do
         stop_session(entry.id)
@@ -982,5 +984,48 @@ defmodule Elia.EliaApiTest do
 
     # The operator's own chat is the session behind the route (EAPI-4).
     assert Agent.snapshot(operator()).status == :idle
+  end
+
+  ## OPLOG-3, OPLOG-4
+
+  # OPLOG-3: a request is an entry in the operator log before its turn ends, and
+  # its answer is filled in when the turn does.
+  test "a request and the answer its turn ended with are written into the log", %{conn: conn} do
+    FakeLLM.push(reply("Right away."))
+
+    conn = request(conn, "start a chat about the release notes")
+    assert conn.status == 200
+
+    assert [entry] = OperatorLog.list()
+    assert entry.source == :api
+    assert entry.text == "start a chat about the release notes"
+    assert entry.status == 200
+    assert entry.reply == "Right away."
+  end
+
+  # OPLOG-4: every request the route handles is an entry, a refusal included —
+  # and the token a request carried is never part of one.
+  test "a refused request is an entry of its own, without the token it carried", %{conn: conn} do
+    wrong = request(conn, "hello", token: "not-the-token")
+    assert wrong.status == 401
+
+    empty = request(conn, "")
+    assert empty.status == 422
+
+    assert [empty_entry, token_entry] = OperatorLog.list()
+
+    assert empty_entry.status == 422
+    assert empty_entry.text == ""
+    assert empty_entry.reply =~ "empty"
+
+    assert token_entry.status == 401
+    assert token_entry.reply =~ "x-elia-token"
+
+    # OPLOG-4: neither the right token nor the wrong one is anywhere in the log,
+    # in memory or in the file it is written to.
+    written = File.read!(OperatorLog.path())
+    refute written =~ token()
+    refute written =~ "not-the-token"
+    refute Enum.any?(OperatorLog.list(), &(&1.text =~ "not-the-token"))
   end
 end

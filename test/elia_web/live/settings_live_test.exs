@@ -579,6 +579,14 @@ defmodule EliaWeb.SettingsLiveTest do
     assert has_element?(view, "#elia-api-status", "Every caller is refused")
   end
 
+  # OPLOG-13: the Elia API section links to the operator log, where every request
+  # the route handled is shown and a command can be given by hand.
+  test "the Elia API section links to the operator log", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/settings")
+
+    assert has_element?(view, "#elia-api #elia-api-log[href=\"/operator\"]")
+  end
+
   # CONF-25: the five sections in the order they appear in the page.
   defp section_order(html, ids) do
     Enum.sort_by(ids, fn id ->

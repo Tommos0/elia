@@ -1061,6 +1061,16 @@ defmodule EliaWeb.SettingsLive do
                     >
                       {@elia_api.operator_chat_id}
                     </a>
+                    <%!-- OPLOG-13: the operator log, where every request the
+                    route handled is shown and a command can be given by hand.
+                    --%>
+                    <.link
+                      id="elia-api-log"
+                      navigate={~p"/operator"}
+                      class="underline hover:text-base-content/80"
+                    >
+                      Operator log
+                    </.link>
                   </span>
                 </div>
 

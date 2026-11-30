@@ -83,6 +83,9 @@ defmodule EliaWeb.Router do
       live "/sessions", SessionsLive
       live "/system", SystemLive
       live "/logs", LogsLive
+      # OPLOG-1: the operator log — what the Elia API's route was asked and what
+      # it answered — with a text input to give the operator a command (OPLOG-10).
+      live "/operator", OperatorLive
       live "/files", FilesLive
       live "/settings", SettingsLive
     end

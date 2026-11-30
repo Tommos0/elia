@@ -32,6 +32,8 @@ defmodule Elia.Application do
       {Phoenix.PubSub, name: Elia.PubSub},
       EliaWeb.Presence,
       Elia.Logs,
+      # OPLOG-7: the operator log, read back from its file as the tree starts.
+      Elia.OperatorLog,
       # STORE-45: before anything that reads saved chats — the sessions, the
       # pages. SEARCH-1: the search index sits beside it, and is built from the
       # files a search considers.
