@@ -77,7 +77,10 @@ Specs: `specs/deployment.md`, `specs/hot-reload.md`, `specs/verification.md`, `s
   `Elia.Projects.JailDirs` parses the page's lines (`ro:` in front for
   read-only), refusing Elia's own data and the settings database and any
   directory that holds either (PROJ-61, PROJ-62). The paths flow as `ctx[:jail_dirs]`
-  — `Elia.Agent.Session` puts them in the tool context from the chat's project —
+  — `Elia.Agent.Session` builds them into the loop opts from the chat's project
+  (ISOL-15) and `Elia.Agent.Loop.context/2` carries them into the tool context,
+  which is a **fixed map**: a key that is not added there is `nil` for every
+  tool, however the session sets it —
   into `Elia.Shell.run/2`'s `:jail_dirs`, which `Elia.Shell.jail_args/3` binds
   *after* the workspace and *before* the mask over a live tree's `.elia`, so the
   mask always wins (ISOL-36). A terminal's session takes the same option

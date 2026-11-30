@@ -527,8 +527,17 @@ lock, and `Elia.Deploy`'s worktree administration.
 - `test/elia/command_isolation_test.exs` and `test/elia/shell_test.exs` (a
   project's directories bound beside the workspace, read-write and read-only,
   `--bind-try` for one whose directory is gone, the mask over `.elia` still
-  winning, and a jail that belongs to no project binding none — ISOL-34 to
-  ISOL-37).
+  winning, a jail that belongs to no project binding none, and a command whose
+  jail is off binding none whatever its project names — ISOL-34 to ISOL-37).
+- `test/elia/agent_test.exs` (a `shell` call of a chat in a project that names a
+  directory reading a file in it and not one the project does not name, which is
+  the whole way from the session's loop opts into the tool context and so into
+  the jail — ISOL-15, ISOL-34), and `test/elia/terminal_test.exs` (a terminal
+  session's jail holding the same directories — TERM-7, TERM-9, ISOL-34).
+- No test: ISOL-34's folder-skill clause — a script tool takes `ctx[:jail_dirs]`
+  from the same tool context the test above proves carries it, and hands it to
+  the same `Elia.Shell.run/2` the isolation tests drive directly, so a test would
+  drive the pairing twice rather than the behaviour twice.
 - `test/elia/deployment_test.exs` (the deploy's fetch, DEPLOY-18; the jail the
   deploy's own commands run in, ISOL-13, ISOL-14, ISOL-20; a hook and an
   fsmonitor the repository names not run by the harness's own git, ISOL-30).

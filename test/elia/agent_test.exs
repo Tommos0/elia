@@ -2103,8 +2103,10 @@ defmodule Elia.AgentTest do
       # ISOL-34, ISOL-15: the named directory is bound, so the command reads it…
       assert tool_result(second, "c1") =~ "in the named directory"
 
-      # …and a directory the project does not name is not (ISOL-6) — the jail
-      # holds the workspace and what the project named, nothing else.
+      # …and a directory the project does not name is not (ISOL-5, ISOL-13) —
+      # the jail holds the workspace and what the project named, and nothing
+      # else. ISOL-37: what the chat may stand in is the jail's business, so
+      # with the jail off the same call reaches neither directory.
       refute tool_result(second, "c2") =~ "not for this jail"
     end
   end

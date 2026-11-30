@@ -590,6 +590,16 @@ defmodule Elia.ShellJailTest do
     # none of them (ISOL-34).
     {_exe, args} = Shell.argv("echo hi", tree, jail: true, workspace: tree)
     refute {"/srv/data", "/srv/data"} in triples(args, ~w(--bind-try))
+
+    # ISOL-37: an entry changes what a jail holds and nothing else. A call whose
+    # own setting turns the jail off runs unjailed whatever its project names —
+    # the directories are not bound, because there is no jail to bind them in.
+    {_exe, args} = Shell.argv("echo hi", tree, jail: false, workspace: tree, jail_dirs: dirs)
+
+    refute Enum.any?(args, &(&1 =~ "bwrap"))
+    refute Enum.member?(args, "--bind-try")
+    refute Enum.member?(args, "--ro-bind-try")
+    refute Enum.member?(args, "--bind")
   end
 
   # ISOL-4, DEPLOY-13: a chat's worktree — one it made itself inside the live
