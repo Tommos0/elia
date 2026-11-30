@@ -11,30 +11,37 @@ defmodule Elia.TasksTest do
     start_supervised!(FakeLLM)
     parent = new_session()
 
-    on_exit(fn ->
-      for entry <- Store.list(1000), Map.get(entry, :parent_id) == parent do
-        stop_session(entry.id)
-        Store.delete(entry.id)
-      end
-    end)
+    on_exit(fn -> clean_up(parent) end)
 
     %{parent: parent}
   end
 
   ## Helpers
 
-  defp new_session do
+  defp new_session(llm \\ %{provider: FakeLLM}) do
     id = Agent.new_id()
 
     # APPR-14: a new chat auto-approves every tool, so this parent starts with
     # an empty set — what these tests exercise is the approval flow, and a child
     # copies its parent's set (SUBTASK-6).
-    {:ok, _pid} =
-      Agent.ensure_started(id, loop_opts: [llm: %{provider: FakeLLM}], auto_approve: [])
+    {:ok, _pid} = Agent.ensure_started(id, loop_opts: [llm: llm], auto_approve: [])
 
     Agent.subscribe(id)
     on_exit(fn -> stop_session(id) end)
+    # A test may start a chat of its own rather than take the `setup` one; its
+    # children need stopping too, or a leaked session takes the next test's
+    # scripted turn (SUITE-9).
+    on_exit(fn -> clean_up(id) end)
     id
+  end
+
+  # The children a chat started, stopped and deleted: sessions left running
+  # outlive the test that started them.
+  defp clean_up(parent) do
+    for entry <- Store.list(1000), Map.get(entry, :parent_id) == parent do
+      stop_session(entry.id)
+      Store.delete(entry.id)
+    end
   end
 
   defp stop_session(id) do
@@ -393,6 +400,10 @@ defmodule Elia.TasksTest do
     # SUBTASK-6: the parent's auto-approved tools are auto-approved in the child too.
     Agent.set_auto_approve(parent, "shell", true)
 
+    # SUBTASK-6: and a model of its own to pass on — a chat with no selection
+    # would make the comparison below an empty one against an empty one.
+    :ok = Agent.set_settings(parent, %{model: %{provider: "anthropic", model: "claude-opus-5-5"}})
+
     parent_turn = fn request ->
       cond do
         counts(request, "spawn_task") == 0 ->
@@ -464,12 +475,10 @@ defmodule Elia.TasksTest do
     refute request.system =~ "## Skill: tasks\n"
 
     # SUBTASK-6: and the child runs on this chat's own model — `spawn_task`
-    # names none — so its call reaches the provider with the model this chat's
-    # own first call reached it with.
-    [parent_call | _] = FakeLLM.requests()
-
-    assert Map.take(request, [:provider, :model]) ==
-             Map.take(parent_call, [:provider, :model])
+    # names none — so it is started with the selection this chat has, not the
+    # stored default a chat with none of its own would pin (MODEL-16).
+    assert %{provider: "anthropic", model: "claude-opus-5-5"} =
+             Agent.snapshot(child).settings.model
 
     assert Agent.snapshot(child).settings.model == Agent.snapshot(parent).settings.model
     assert Elia.Settings.get(:model) == default_model
@@ -528,6 +537,37 @@ defmodule Elia.TasksTest do
     :ok = Agent.set_auto_approve(parent, "shell", false)
     assert Agent.snapshot(parent).settings.auto_approve == []
     assert Agent.snapshot(child).settings.auto_approve == ["shell"]
+  end
+
+  # SUBTASK-6
+  test "a child runs on the model its chat runs on, nothing named at the spawn" do
+    test_pid = self()
+    # A chat on a model of its own: what the child's calls should carry.
+    parent = new_session(%{provider: FakeLLM, model: "chat-model"})
+
+    push_turns(
+      router(
+        fn request ->
+          if counts(request, "spawn_task") == 0,
+            do: reply([spawn_call(%{"title" => "Add file", "brief" => "Do it."})]),
+            else: reply([Message.text("Done.")])
+        end,
+        fn request ->
+          send(test_pid, {:child_request, request})
+          reply([Message.text("Did it"), done_call()])
+        end
+      )
+    )
+
+    :ok = Agent.send_message(parent, "do it")
+    await_status(parent, :awaiting_approval)
+    :ok = Agent.approve(parent, "s1")
+
+    # SUBTASK-6: the child's own call reaches the provider with the model its
+    # chat runs on. A child started without the parent's loop options — or one
+    # the spawn could pick a model for — is what this would catch.
+    assert_receive {:child_request, request}, 20_000
+    assert request[:model] == "chat-model"
   end
 
   # SUBTASK-2, SUBTASK-16, SUBTASK-33, SUBTASK-34

@@ -65,7 +65,7 @@ a code change to commit (DEPLOY-28).
 
 ### Tools
 
-- `spawn_task(title, brief, model?)`, parent only, approval `:required`
+- `spawn_task(title, brief)`, parent only, approval `:required`
   (SUBTASK-1, SUBTASK-2). Returns as soon as the child has started, as JSON:
   `{"task_id", "title", "status"}`.
 - `await_task(task_id)`, parent only, no approval: waits until that child's chat
@@ -82,14 +82,15 @@ and no `spawn_task` (SUBTASK-1). The two tools live in a built-in skill
 
 ### Spawning
 
-1. Refuse, as a tool error the model can read, a `spawn_task` with an unknown
-   model (SUBTASK-6) and one from a chat that is itself a child (SUBTASK-1).
-   Nothing else is refused: there is no lock to take and no clean tree to
-   require (the retired SUBTASK-4, SUBTASK-11).
+1. Refuse, as a tool error the model can read, a `spawn_task` from a chat that
+   is itself a child (SUBTASK-1). Nothing else is refused: there is no lock to
+   take, no clean tree to require and no model to check (the retired
+   SUBTASK-4, SUBTASK-11), since a child runs on the parent's own model
+   (SUBTASK-6).
 2. Create the child chat with the metadata of a child — `parent_id` and
    `started_at` (SUBTASK-5, STORE-16) — and the spawn's title as its own title
    (STORE-32, TITLE-3), and start its session with the parent's loop options:
-   its model unless `model` overrides it (MODEL-2), its auto-approved tools
+   its own model (MODEL-2), its auto-approved tools
    (APPR-8), its jail (ISOL-2).
 3. Send the brief as the child's first user message, wrapped in a preamble that
    tells it: it is a sub-task agent; work only from this brief; commit its work

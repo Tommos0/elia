@@ -28,13 +28,21 @@ Read this before writing or changing tests. Tests live in `test/elia/` (core) an
   A provider serves only the chats of the test that started it (SUITE-9), so
   start it before the sessions you drive: a call from a session that was already
   running is refused, which is what keeps a session another test leaked from
-  taking a turn you scripted. The request a provider is handed is a map of
-  `:messages`, `:system`, `:tools`, `:vision` and the loop options, and it has a
-  `:model` key only where a model was named: a call that named none raises
-  `KeyError` on `request.model` (`Elia.LLM.selection_request/1` merged with the
-  `:llm` options). A test about the model a chat runs on compares
-  `Map.take(request, [:provider, :model])` with that chat's own recorded call —
-  `Elia.FakeLLM.requests()`, oldest first — instead of reading `request.model`.
+  taking a turn you scripted. A test that starts a chat of its own rather than
+  the one its `setup` made must stop that chat's children as well
+  (`test/elia/tasks_test.exs`'s `clean_up/1`): a session left running outlives
+  the test and the next one's provider refuses its call, which is a warning in
+  the output rather than a failure. The request a provider is handed is the loop's own
+  map — `:messages`, `:system`, `:tools`, `:vision` — plus the options that were
+  named (`Elia.LLM.selection_request/1` merged with the `:llm` options), with
+  `:provider` popped on the way (`Elia.LLM.stream/2`). A call that named no
+  model, and a chat with no model selection of its own, therefore has **no**
+  `:model` key: read it as `request[:model]` and compare it with the chat's own
+  recorded call (`Elia.FakeLLM.requests()`, oldest first) rather than with
+  `request.model`, which raises `KeyError` when nothing was named. Give the chat
+  a selection first — `Agent.set_settings(id, %{model: %{provider: "anthropic",
+  model: "claude-opus-5-5"}})` — or the comparison is one empty value against
+  another.
 - A new chat auto-approves every tool that can need approval (APPR-14), so a
   test that wants a call to wait for the user turns that off for the tool first
   — `:ok = Agent.set_auto_approve(id, "shell", false)` (APPR-8) — or the call
