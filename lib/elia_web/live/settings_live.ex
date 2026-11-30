@@ -2,6 +2,7 @@ defmodule EliaWeb.SettingsLive do
   use EliaWeb, :live_view
 
   alias Elia.{Deploy, LLM, Push}
+  alias Elia.Api.Config
   alias Elia.LLM.LlamaServer
 
   # CONF-24: how often the Deployment section re-renders the elapsed time while
@@ -68,6 +69,9 @@ defmodule EliaWeb.SettingsLive do
         push_status: nil,
         push_connected: connected?(socket)
       )
+      # EAPI-2, EAPI-3: the token and the limit the Elia API's route reads, and
+      # what the last save of them said.
+      |> assign(elia_api: Config.get(), elia_api_status: nil)
       |> assign(forms: Map.new(providers, &{&1.key, empty_form(&1.key)}))
       # LOCAL-24: the base URL a keyless provider talks to, and whether it is a
       # saved one; the local server's own section (LOCAL-25 to LOCAL-28).
@@ -987,6 +991,102 @@ defmodule EliaWeb.SettingsLive do
             </div>
           </.collapsible>
 
+          <%!-- EAPI-2, EAPI-3, EAPI-4: the Elia API's token, the size of text a
+          request may carry, and the one chat the operator is — all three kept
+          in this page's settings database, so a restart changes none of them.
+          --%>
+          <.collapsible
+            id="elia-api"
+            icon="hero-code-bracket-square"
+            title="Elia API"
+            blurb="One route another program on this machine calls to operate Elia's chats."
+          >
+            <div class="mt-1 flex flex-col gap-4">
+              <p class="text-xs text-base-content/50">
+                <code class="font-mono text-base-content/80">POST /api/elia</code>
+                takes the caller's text as its body and answers the operator's reply, with
+                <code class="font-mono text-base-content/80">x-elia-token</code>
+                set to the token below. Every request continues the same conversation, in
+                which the operator starts, follows, answers and stops chats with its own
+                tools — and can run no command, read no file and open no terminal.
+              </p>
+
+              <form id="elia-api-form" phx-submit="save-elia-api" class="flex flex-col gap-3">
+                <label class="flex flex-col gap-1">
+                  <span class="text-xs text-base-content/60">Token</span>
+                  <input
+                    id="elia-api-token"
+                    name="token"
+                    type="text"
+                    value={@elia_api.token}
+                    autocomplete="off"
+                    spellcheck="false"
+                    class="h-10 rounded-xl border border-base-300 bg-base-100 px-3 font-mono text-sm"
+                  />
+                  <span class="text-xs text-base-content/50">
+                    A caller that does not send it is refused. Making it blank refuses every
+                    caller.
+                  </span>
+                </label>
+
+                <label class="flex flex-col gap-1">
+                  <span class="text-xs text-base-content/60">Longest text, in bytes</span>
+                  <input
+                    id="elia-api-max-bytes"
+                    name="max_text_bytes"
+                    type="number"
+                    min="1"
+                    value={@elia_api.max_text_bytes}
+                    class="h-10 w-40 rounded-xl border border-base-300 bg-base-100 px-3 text-sm"
+                  />
+                  <span class="text-xs text-base-content/50">
+                    A longer body is refused with 422, as an empty one is.
+                  </span>
+                </label>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    id="elia-api-save"
+                    class="flex h-10 items-center gap-1.5 rounded-xl bg-base-content px-4 text-sm font-medium text-base-100 transition hover:opacity-90"
+                  >
+                    <.icon name="hero-check" class="size-4" /> Save
+                  </button>
+                  <span class="text-xs text-base-content/50">
+                    The operator is the chat
+                    <a
+                      id="elia-api-operator"
+                      href={"/c/" <> @elia_api.operator_chat_id}
+                      class="font-mono underline hover:text-base-content/80"
+                    >
+                      {@elia_api.operator_chat_id}
+                    </a>
+                  </span>
+                </div>
+
+                <p
+                  :if={@elia_api_status}
+                  id="elia-api-status"
+                  class={[
+                    "flex items-start gap-2 break-words rounded-lg px-3 py-2 text-xs",
+                    @elia_api_status.kind == :ok && "bg-success/10 text-success",
+                    @elia_api_status.kind != :ok && "bg-error/10 text-error"
+                  ]}
+                >
+                  <.icon
+                    name={
+                      if @elia_api_status.kind == :ok,
+                        do: "hero-check-circle",
+                        else: "hero-exclamation-triangle"
+                    }
+                    class="mt-px size-4 shrink-0"
+                  />
+                  <span>{@elia_api_status.text}</span>
+                </p>
+              </form>
+            </div>
+          </.collapsible>
+
           <p
             id="settings-path"
             class="mt-8 flex items-center gap-2 text-xs text-base-content/50"
@@ -1622,6 +1722,33 @@ defmodule EliaWeb.SettingsLive do
   # the tab or this page reloading itself (DEPLOY-12) doesn't abort it. A click
   # while an operation runs is refused there (DEPLOY-16), and either way the
   # section goes on showing what the runner holds.
+  # EAPI-2, EAPI-3: what the Elia API's route reads — the token a request must
+  # carry and the size of text it may carry — in this page's settings database,
+  # from where the route reads it on every request.
+  def handle_event("save-elia-api", params, socket) do
+    token = params |> Map.get("token", "") |> to_string() |> String.trim()
+
+    case elia_api_limit(params["max_text_bytes"]) do
+      {:ok, bytes} ->
+        :ok = Config.put(token, bytes)
+
+        {:noreply,
+         assign(socket,
+           elia_api: Config.get(),
+           elia_api_status: %{kind: :ok, text: elia_api_saved(token)}
+         )}
+
+      :error ->
+        {:noreply,
+         assign(socket,
+           elia_api_status: %{
+             kind: :error,
+             text: "The limit must be a whole number of bytes, and at least 1."
+           }
+         )}
+    end
+  end
+
   def handle_event("deploy", %{"mode" => mode}, socket) when mode in ~w(reload restart) do
     _result =
       Deploy.Runner.start(deploy_mode(mode), skip_tests: socket.assigns.deploy_skip_tests)
@@ -1700,6 +1827,18 @@ defmodule EliaWeb.SettingsLive do
        push_status: %{kind: :ok, text: "Every subscribed device was removed."}
      )}
   end
+
+  defp elia_api_limit(value) do
+    case Integer.parse(String.trim(to_string(value || ""))) do
+      {bytes, ""} when bytes > 0 -> {:ok, bytes}
+      _none -> :error
+    end
+  end
+
+  defp elia_api_saved(""), do: "Saved. Every caller is refused until a token is entered."
+
+  defp elia_api_saved(_token),
+    do: "Saved. A caller sends the token in the x-elia-token header."
 
   defp deploy_mode("reload"), do: :reload
   defp deploy_mode("restart"), do: :restart

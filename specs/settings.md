@@ -8,7 +8,7 @@ rather than in the repository. A Settings page lets the user enter, check and
 remove a key for each provider, start and stop the local llama.cpp server
 (LOCAL-25), and deploy Elia's own code (DEPLOY-5): it is where the running
 server is brought up to date with the trunk `master`. What the page holds is
-grouped into four collapsible sections, collapsed on load (CONF-25).
+grouped into five collapsible sections, collapsed on load (CONF-25).
 
 ## Requirements
 
@@ -212,23 +212,25 @@ grouped into four collapsible sections, collapsed on load (CONF-25).
 
 ### Sections
 
-- **CONF-25** `/settings` groups what it holds into four collapsible sections,
+- **CONF-25** `/settings` groups what it holds into five collapsible sections,
   in this order: "Appearance" (`#appearance`, CONF-17), "LLM providers"
   (`#providers` — the provider cards of CONF-9 and the local model server
-  section of LOCAL-25), "Deployment" (`#deployment`, CONF-19) and "Push
-  notifications" (`#push-section`, PUSH-2). Each is collapsed when the page
+  section of LOCAL-25), "Deployment" (`#deployment`, CONF-19), "Push
+  notifications" (`#push-section`, PUSH-2) and "Elia API" (`#elia-api`: the
+  token of EAPI-2, the limit of EAPI-3 and a link to the operator chat of
+  EAPI-4, `#elia-api-token`, `#elia-api-max-bytes`, `#elia-api-operator`). Each
+  is collapsed when the page
   loads: only its header is shown — an icon, the section's title, a one-line
   description and a chevron — and clicking that header expands the section and
   collapses it again, without a round trip to the server. Nothing about the
   open state is stored or sent, so every load — a reload, a page that comes
-  back after a restart deploy (CONF-22) — starts with all four collapsed, and
+  back after a restart deploy (CONF-22) — starts with all five collapsed, and
   what a re-render the user did not ask for leaves is the browser's own state
   (CONF-27).
 - **CONF-26** What a collapsed section holds is in the page all the same, so
-  its controls keep their ids (CONF-9–CONF-11, CONF-17, CONF-19,
-  PUSH-2–PUSH-8) and their state: a check that is running, a deploy in
-  flight and the push section's own reading of the browser (PUSH-20) are the
-  same
+  its controls keep their ids (CONF-9–CONF-11, CONF-17, CONF-19, PUSH-2–PUSH-8,
+  EAPI-2–EAPI-4) and their state: a check that is running, a deploy in flight
+  and the push section's own reading of the browser (PUSH-20) are the same
   whether or not the section is expanded, and expanding one after something
   happened in it shows it as it is. The settings database location (CONF-12)
   stays outside the sections and is always visible.
@@ -296,8 +298,8 @@ reads and writes the same key.
   that leaves the suite out (CONF-36), the control that clears the git locks a
   killed process left (CONF-39), its steps,
   the elapsed time, the collapsible sections — CONF-7 to CONF-39).
-- `test/elia_web/browser/settings_sections_test.exs` (the four sections in a
-  real browser: all four collapsed on load, a header expanding and collapsing
+- `test/elia_web/browser/settings_sections_test.exs` (the five sections in a
+  real browser: all five collapsed on load, a header expanding and collapsing
   one, and an open one that a re-render the user did not ask for leaves open —
   CONF-25, CONF-27).
 - `test/elia_web/browser/ui_scale_test.exs` (the UI scale in a real browser: a
@@ -311,5 +313,5 @@ reads and writes the same key.
   from, CONF-14).
 - `test/elia_web/recovery_test.exs` (the last operation the section reports,
   CONF-22).
-- `test/elia_web/browser/push_test.exs` (the push section among the four,
+- `test/elia_web/browser/push_test.exs` (the push section among the five,
   CONF-25).

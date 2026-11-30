@@ -158,6 +158,10 @@ defmodule Elia.Agent.Session do
 
     state = initial_state(opts, project, workspace, loop_opts, persist)
 
+    # EAPI-5: the tools a chat the Elia API's operator is runs, before anything
+    # a resume puts in place (a resume keeps what is already there).
+    state = put_operator_skills(state)
+
     # COMPACT-38, `## Stored data`: a saved state carries the items the ladder
     # elided; one saved before the item list existed carries only its level and
     # boundaries, so the elision they describe is materialised here, when the
@@ -1872,6 +1876,24 @@ defmodule Elia.Agent.Session do
     state
     |> put_child_skills()
     |> start_turn(resumed: true, message: resumed_notice())
+  end
+
+  # EAPI-5: the chat the Elia API's operator is runs the operator's tools and no
+  # others however its session was started — by the route, by the user opening
+  # the chat, or by a chat resumed after a restart. Which chat that is is what
+  # the settings hold (EAPI-4), so it is read from them and not from anything a
+  # caller passed — the route names nothing, and a session sets the same tools
+  # for the chat however it was reached. `put_new`: a caller that did name the
+  # skills itself keeps what it named.
+  defp put_operator_skills(state) do
+    if Elia.Api.operator_chat?(state.id) do
+      %{
+        state
+        | loop_opts: Keyword.put_new(state.loop_opts, :skills, fn -> Elia.Api.skills() end)
+      }
+    else
+      state
+    end
   end
 
   # SUBTASK-1, LOOP-17: a sub-task chat's own skill set — the ordinary registry

@@ -88,8 +88,17 @@ defmodule EliaWeb.Router do
     end
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", EliaWeb do
-  #   pipe_through :api
-  # end
+  # EAPI-1: the Elia API takes and answers plain text, so it is not on the `:api`
+  # pipeline above — `plug :accepts, ["json"]` would refuse a text request before
+  # the controller saw it — and it has a pipeline of its own. The controller reads
+  # the body itself, up to the configured limit and no further (EAPI-3), and sets
+  # its own content type, so nothing is plugged here yet.
+  pipeline :elia_api do
+  end
+
+  scope "/api", EliaWeb do
+    pipe_through :elia_api
+
+    post "/elia", EliaApiController, :create
+  end
 end

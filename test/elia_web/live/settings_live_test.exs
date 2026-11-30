@@ -498,16 +498,17 @@ defmodule EliaWeb.SettingsLiveTest do
   end
 
   # CONF-25, CONF-26
-  test "the page is four collapsible sections, all collapsed on load", %{conn: conn} do
+  test "the page is five collapsible sections, all collapsed on load", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/settings")
 
-    # CONF-25: four sections, in this order, each one a `<details>` the browser
+    # CONF-25: five sections, in this order, each one a `<details>` the browser
     # itself expands — so none of them is open until its header is clicked.
     sections = [
       {"appearance", "Appearance"},
       {"providers", "LLM providers"},
       {"deployment", "Deployment"},
-      {"push-section", "Push notifications"}
+      {"push-section", "Push notifications"},
+      {"elia-api", "Elia API"}
     ]
 
     for {id, title} <- sections do
@@ -525,13 +526,60 @@ defmodule EliaWeb.SettingsLiveTest do
     assert has_element?(view, "#providers #local-server")
     assert has_element?(view, "#deployment #deploy-status")
     assert has_element?(view, "#push-section #push-count")
+    assert has_element?(view, "#elia-api #elia-api-token")
 
     # ...and what belongs to no section stays visible (CONF-12).
     assert has_element?(view, "#settings-path")
     refute has_element?(view, "details #settings-path")
   end
 
-  # CONF-25: the four sections in the order they appear in the page.
+  # EAPI-2, EAPI-3: the Elia API's token and limit — what the route reads — are
+  # shown on the settings page and saved from it. What the route does with them
+  # is `Elia.EliaApiTest`'s business.
+  test "the Elia API section shows the token and the limit, and saves them", %{conn: conn} do
+    :ok = Elia.Api.Config.put("the-first-token", 4_000)
+
+    {:ok, view, _html} = live(conn, ~p"/settings")
+
+    assert has_element?(view, "#elia-api #elia-api-token[value=the-first-token]")
+    assert has_element?(view, "#elia-api #elia-api-max-bytes[value=\"4000\"]")
+    # EAPI-4: the one chat the operator is is named, so the user can open it.
+    assert has_element?(
+             view,
+             "#elia-api #elia-api-operator",
+             Elia.Api.Config.operator_chat_id()
+           )
+
+    view
+    |> form("#elia-api-form", %{"token" => "a-second-token", "max_text_bytes" => "1234"})
+    |> render_submit()
+
+    # EAPI-2, EAPI-3: what a request is read against has changed.
+    assert Elia.Api.Config.token() == "a-second-token"
+    assert Elia.Api.Config.max_text_bytes() == 1_234
+    assert has_element?(view, "#elia-api-token[value=a-second-token]")
+    assert has_element?(view, "#elia-api-status", "Saved")
+
+    # A limit that is not a whole number of bytes is refused: nothing is saved,
+    # and the page says so.
+    view
+    |> form("#elia-api-form", %{"token" => "a-third-token", "max_text_bytes" => "nope"})
+    |> render_submit()
+
+    assert Elia.Api.Config.token() == "a-second-token"
+    assert Elia.Api.Config.max_text_bytes() == 1_234
+    assert has_element?(view, "#elia-api-status", "whole number")
+
+    # A blank token is saved as blank — which refuses every caller (EAPI-2).
+    view
+    |> form("#elia-api-form", %{"token" => "  ", "max_text_bytes" => "1234"})
+    |> render_submit()
+
+    assert Elia.Api.Config.token() == ""
+    assert has_element?(view, "#elia-api-status", "Every caller is refused")
+  end
+
+  # CONF-25: the five sections in the order they appear in the page.
   defp section_order(html, ids) do
     Enum.sort_by(ids, fn id ->
       {index, _} = :binary.match(html, ~s(id="#{id}"))

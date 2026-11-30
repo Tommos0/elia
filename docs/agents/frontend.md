@@ -82,6 +82,14 @@ belongs under a header menu goes below `z-40`.
   (the title-edit affordance beside a chat's title) reads as the new mark
   otherwise. Pictures copied into `tmp/preview/` are served by the preview route,
   so a zoomed one can go into a reply beside the whole-page ones.
+- A second `bin/preview` run in the same worktree fails where the first
+  succeeded, and it is not the settings database (that one is a per-run temp
+  dir): the sample chats a preview seeds are saved in the workspace's own
+  `.elia/sessions`, so the second run's `Elia.Preview.start_question/0` finds the
+  question chat of the first run still saved, its message is refused
+  (`{:error, :busy}`) and the run reports one failure and writes no picture.
+  Clear them first — `rm -rf .elia/sessions` — and the run seeds them again.
+
 - A preview writes its pictures into the `tmp/preview/` of the tree it ran in —
   the chat's worktree — and the route that serves them
   (`/preview/<chat id>/<file>`) looks there first and then in the chat's own

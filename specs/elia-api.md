@@ -1,6 +1,6 @@
 # Elia API
 
-Status: Draft
+Status: Implemented
 
 Stem — a voice assistant on this machine — needs to operate Elia: start a chat
 with a task, follow what it is doing, answer what it is waiting for, and stop it
@@ -28,7 +28,11 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   session, so the operator may refer to what a caller said before.
 - **EAPI-5** The operator session is started with the chat-management tools and
   no others: no tool that runs a command, reads or writes a file, or opens a
-  terminal (SKILL-14, PROJ-21).
+  terminal (SKILL-14, PROJ-21). Which chat is the operator's is what the settings
+  hold (EAPI-4), so the session of *that* chat runs those tools and no others
+  however it was started — by the route, by the user opening the chat, or by a
+  chat resumed after a restart — and every other chat runs the ordinary
+  registry, a chat the operator started included.
 - **EAPI-6** A request that arrives while the operator's turn is still running is
   refused with `409` and changes nothing (SESS-3).
 - **EAPI-7** The operator session's tools do not pause for an approval, so a turn
@@ -84,19 +88,67 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
 ## Stored data
 
 The operator session is an ordinary saved chat (STORE), so its history outlives
-a restart like any other. A chat the operator makes carries the marker of
-EAPI-14 in the task metadata a chat already has; a chat saved before this change
-carries none and reads as a chat the user began, so the change is backward
-compatible and needs no migration.
+a restart like any other. Which chat that is is what the settings hold (EAPI-4),
+so a restart picks up the same one.
+
+Two things are stored: the entry of EAPI-2, EAPI-3 and EAPI-4 in the settings
+database (CONF-1), and the marker of EAPI-14 in a chat's task metadata
+(STORE-16).
+
+The settings entry is new, so an entry written before this change holds no
+`token`, `max_text_bytes` or `operator_chat_id` at all — and neither does a
+database that has never used the API. Each missing value is filled in the first
+time it is asked for, in one update (CONF-29), and then kept: the token and the
+operator's chat id are generated once and do not change on a later read, and the
+limit falls back to its default. Nothing older has to be migrated, and a token
+stored blank is stored blank: it refuses every caller rather than being replaced
+with a new one (EAPI-2). Deleting the entry gives a new token and a new operator
+chat, which refuses callers holding the old token.
+
+The marker of EAPI-14 goes in the task metadata a chat already has, beside the
+`parent_id` a sub-task carries (a chat the operator started has none), and a chat
+saved without it reads as a chat that is not the operator's — which is what the
+user's own chats are, so nothing older changes. A chat that carried no `task`
+metadata before this change is read the same way before and after it: no key is
+added by reading one.
 
 ## Implementation
 
-- `lib/elia_web/controllers/elia_api_controller.ex` — the route, the token, the
-  limit and the session (EAPI-1 to EAPI-4, EAPI-6)
-- `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14)
-- `lib/elia_web/router.ex` — the single route (EAPI-1)
+- `lib/elia_web/controllers/elia_api_controller.ex` — the route and the session
+  behind it (EAPI-1 to EAPI-4, EAPI-6). Its wait for the reply has a ceiling of
+  two minutes: a turn still running when it is reached answers `504` with words
+  saying so, and the turn goes on, so the next request finds the operator busy
+  (EAPI-6) rather than waiting behind it. The operator's chat is saved by its own
+  session on its first turn, as any chat of the app is; until then the settings
+  page's link to it opens an empty chat.
+- `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14),
+  a `Elia.Skill` the session is started with, and no other.
+- `lib/elia/api.ex` — the marker of EAPI-14 and the toolset of EAPI-5 in one
+  place, with EAPI-4's answer to "is this chat the operator's?" read from the
+  settings and nothing else, so asking starts no session and writes nothing.
+- `lib/elia/api/config.ex` — the token of EAPI-2, the limit of EAPI-3 and the
+  operator's chat of EAPI-4, in one entry of the settings database (CONF-1)
+- `lib/elia/agent/session.ex` — `put_operator_skills/1`, which puts the
+  operator's tools in place for the chat the settings name, whichever way the
+  session was started (EAPI-5). It runs at init, before a resume, so a resumed
+  chat keeps them.
+- `lib/elia_web/router.ex` — the single route, on a pipeline of its own, since
+  the `:api` pipeline's `plug :accepts, ["json"]` would refuse a text request
+  (EAPI-1)
+- `lib/elia_web/live/settings_live.ex` — the token and the limit on the settings
+  page, where the user reads and sets them (EAPI-2, EAPI-3; CONF-25)
 
 ## Tests
 
-- No test: EAPI-1 to EAPI-14 — no code yet; this spec is drafted ahead of the
-  implementation it names.
+- `test/elia/elia_api_test.exs` — the route and the toolset (EAPI-1 to EAPI-14):
+  a reply answered as text, a later request continuing the same session, the
+  token and the empty and oversized body refusals, the busy refusal, the toolset
+  that reaches nothing on the machine — for the operator's chat however its
+  session was started, and the ordinary tools for every other chat — a tool call
+  that needs approval answered without one, the tools that start, list, read,
+  answer, message, stop and mark done a chat, an open call of each of the two
+  kinds reported and then answered, and the marker of a chat the operator made.
+- `test/elia_web/live/settings_live_test.exs` — the token and the limit shown on
+  the settings page and saved from it (EAPI-2, EAPI-3).
+- `test/elia_web/browser/settings_sections_test.exs` — the Elia API section
+  among the page's sections, in a real browser (CONF-25).
