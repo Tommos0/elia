@@ -10,29 +10,30 @@ defmodule Elia.Api do
   chat resumed after a restart. A chat that is not the one the settings hold is
   an ordinary chat of the user's, with the ordinary tools.
 
-  A chat the operator *starts* carries the marker of EAPI-14 in the task
-  metadata a chat already has (STORE-16), and nothing else does — which is what
-  tells it apart from a chat the user began. It carries no `parent_id`, so it is
-  not a sub-task: `Elia.Store.load_task/1` is `nil` for it and the chat list
-  does not nest it.
+  A chat the operator *starts* carries the marker of EAPI-14 in a field of its
+  own in what is saved about it (STORE-56), and nothing else does — which is
+  what tells it apart from a chat the user began. The task metadata a sub-task
+  owns (STORE-16) is left alone, so such a chat is not a sub-task either:
+  `Elia.Store.load_task/1` is `nil` for it and the chat list does not nest it.
   """
 
-  # EAPI-14: what a chat the operator starts records about where it came from.
-  @marker %{origin: "elia_api"}
+  # EAPI-14, STORE-56: what a chat the operator starts records about where it
+  # came from, in a saved field of its own — never in the task metadata a
+  # sub-task owns (STORE-16), whose shape is `parent_id` and a result.
+  @marker "elia_api"
 
   @doc """
-  The task metadata a chat the operator started carries (EAPI-14).
+  The marker a chat the operator started carries (EAPI-14, STORE-56).
   """
-  @spec marker() :: map()
+  @spec marker() :: binary()
   def marker, do: @marker
 
   @doc """
-  Whether a chat's task metadata (STORE-16) is the marker of EAPI-14 — that is,
-  whether the operator started that chat.
+  Whether a value the store read from a chat's own marker field (STORE-56) is
+  the marker of EAPI-14 — that is, whether the operator started that chat.
   """
-  @spec marked?(map() | nil) :: boolean()
-  def marked?(%{origin: "elia_api"}), do: true
-  def marked?(_meta), do: false
+  @spec marked?(binary() | nil) :: boolean()
+  def marked?(marker), do: marker == @marker
 
   @doc """
   Whether `id` is the chat the operator is (EAPI-4, EAPI-5): the one the

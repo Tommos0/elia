@@ -112,6 +112,25 @@ defmodule Elia.EliaApiTest do
     end
   end
 
+  # Waits out a session's going: the registry drops a chat's entry when it
+  # handles the process's exit, so `Agent.live?/1` can still answer true just
+  # after the session was stopped.
+  defp await_no_session(id, deadline \\ nil) do
+    deadline = deadline || System.monotonic_time(:millisecond) + 5_000
+
+    cond do
+      not Agent.live?(id) ->
+        :ok
+
+      System.monotonic_time(:millisecond) > deadline ->
+        flunk("chat #{id} still has a session")
+
+      true ->
+        Process.sleep(20)
+        await_no_session(id, deadline)
+    end
+  end
+
   # Waits for a chat's turn to have ended by looking at it rather than by an
   # event: a turn that ends before the wait begins announces its end to nobody
   # listening.
@@ -433,9 +452,10 @@ defmodule Elia.EliaApiTest do
     await_idle(id)
     assert Agent.cwd(id) == Projects.harness().folder
 
-    # EAPI-14: the marker, in the task metadata the chat already has — and no
-    # parent, so it is not a sub-task of anything (STORE-16).
-    assert %{task: %{origin: "elia_api"}} = Store.load_meta(id)
+    # EAPI-14, STORE-56: the marker, in a saved field of the chat's own — and no
+    # task metadata at all, so it is not a sub-task of anything (STORE-16).
+    assert Store.load_api_marker(id) == Elia.Api.marker()
+    refute Map.has_key?(Store.load_meta(id), :task)
     assert Store.load_task(id) == nil
 
     # The task is the chat's own first message, and its turn answered it.
@@ -750,15 +770,75 @@ defmodule Elia.EliaApiTest do
   ## EAPI-14
 
   # EAPI-14: a chat the operator makes is told apart from a chat the user began
-  # — which is what the marker is for.
-  test "a chat the user began carries no marker" do
+  # — which is what the marker is for — and the marker is read from the chat's
+  # own field and never from the task metadata a sub-task owns (STORE-16).
+  test "a chat the user began and a sub-task carry no marker" do
     id = Agent.new_id()
+    on_exit(fn -> Store.delete(id) end)
     :ok = Store.save(id, [], project: "harness")
 
-    refute Map.has_key?(Store.load_meta(id), :task)
+    # A chat the user began: no marker, and no key of its own either — which is
+    # also the shape a chat saved before this key existed has, so nothing has to
+    # be migrated.
+    assert Store.load_api_marker(id) == nil
+    refute Elia.Api.marked?(Store.load_api_marker(id))
+    refute Map.has_key?(Store.load_meta(id), :api_marker)
 
-    # ...and a chat saved before this change reads the same way: its file has no
-    # task metadata at all, so nothing has to be migrated.
+    # A sub-task: its metadata is a parent and no marker, and it reads exactly
+    # as it did before (STORE-16, STORE-17).
+    child = Agent.new_id()
+    on_exit(fn -> Store.delete(child) end)
+
+    :ok =
+      Store.save(child, [],
+        task: %{parent_id: id, started_at: DateTime.utc_now(), result: %{"summary" => "done"}}
+      )
+
+    assert Store.load_api_marker(child) == nil
+    refute Elia.Api.marked?(Store.load_api_marker(child))
+    assert %{parent_id: ^id, result: %{"summary" => "done"}} = Store.load_task(child)
+
+    # The shape an earlier revision of this feature wrote, with the marker in
+    # `task` instead of in a key of its own: it reads as a chat the user began,
+    # and as no sub-task either, so nothing nests it and no result is written
+    # into it (EAPI-17).
+    old = Agent.new_id()
+    on_exit(fn -> Store.delete(old) end)
+    :ok = Store.save(old, [], task: %{origin: "elia_api"})
+
+    refute Elia.Api.marked?(Store.load_api_marker(old))
+    assert Store.load_task(old) == nil
+  end
+
+  # EAPI-14: the marker is a key of the chat's own, so it survives the session
+  # that wrote it. The path that lost it while it rode in the task metadata is
+  # the ordinary one: a restart, then the chat used again — a session started
+  # with no `task:` option at all, whose save writes the chat's record whole.
+  test "the marker survives a restart and a later use of the chat" do
+    FakeLLM.push(reply("On it."))
+
+    assert {:ok, body} =
+             Tools.start_chat(%{"project" => "harness", "task" => "write the notes"}, %{})
+
+    %{"chat_id" => id} = Jason.decode!(body)
+    await_idle(id)
+
+    assert Store.load_api_marker(id) == Elia.Api.marker()
+
+    # The restart: the session goes, and the chat's file is all that is left.
+    stop_session(id)
+    await_no_session(id)
+    assert Store.load_api_marker(id) == Elia.Api.marker()
+
+    # ...and the chat is used again — the chat page's own path, a session with no
+    # option, which reads the marker back and writes it with every save.
+    FakeLLM.push(reply("Still here."))
+    {:ok, _pid} = Agent.ensure_started(id)
+    :ok = Agent.send_message(id, "where were we?")
+    await_idle(id)
+
+    assert Store.load_api_marker(id) == Elia.Api.marker()
+    # EAPI-17: and it is still no sub-task of anything.
     assert Store.load_task(id) == nil
   end
 
@@ -776,17 +856,17 @@ defmodule Elia.EliaApiTest do
     %{"chat_id" => id} = Jason.decode!(body)
     await_idle(id)
 
-    # EAPI-14: the session holds the marker and no `parent_id`, which is the
-    # state a task result must not be written into.
-    assert Agent.snapshot(id).task == Elia.Api.marker()
+    # EAPI-14, STORE-56: the marker is a key of the chat's own and its task
+    # metadata is empty — the state a task result must not be written into.
+    assert Agent.snapshot(id).task == nil
+    assert Store.load_api_marker(id) == Elia.Api.marker()
 
     assert {:ok, message} = Tools.mark_chat_done(%{"chat_id" => id}, %{})
     assert message =~ "marked done"
     assert Store.load_done(id)
 
-    assert %{task: task} = Store.load_meta(id)
-    refute Map.has_key?(task, :result)
-    assert task == Elia.Api.marker()
+    refute Map.has_key?(Store.load_meta(id), :task)
+    assert Store.load_api_marker(id) == Elia.Api.marker()
     # STORE-17: still no task of anything, so nothing nests it and nothing reads
     # a result out of it.
     assert Store.load_task(id) == nil
@@ -829,6 +909,23 @@ defmodule Elia.EliaApiTest do
 
     refute Agent.live?(id)
     refute Store.load_done(id)
+
+    # EAPI-18: the tools that only read a chat are not refused. A caller reads
+    # the operator's own state, and it answers a call the operator is waiting on
+    # — refusing `answer_call` would stop a caller approving the operator's own
+    # `start_chat`.
+    assert {:ok, body} = Tools.chat_state(%{"chat_id" => id}, %{})
+    assert %{"chat_id" => ^id, "status" => "idle"} = Jason.decode!(body)
+
+    assert {:error, message} =
+             Tools.answer_call(
+               %{"chat_id" => id, "call_id" => "c1", "approve" => true},
+               %{}
+             )
+
+    # The refusal is about the call and not about the chat: the tool read the
+    # operator's own chat rather than refusing it.
+    refute message =~ "operator's own chat"
   end
 
   ## The whole way through
@@ -880,7 +977,8 @@ defmodule Elia.EliaApiTest do
 
     assert [chat] = made_chats(before)
     assert Store.load_project(chat) == "harness"
-    assert %{task: %{origin: "elia_api"}} = Store.load_meta(chat)
+    assert Store.load_api_marker(chat) == Elia.Api.marker()
+    refute Map.has_key?(Store.load_meta(chat), :task)
 
     # The operator's own chat is the session behind the route (EAPI-4).
     assert Agent.snapshot(operator()).status == :idle

@@ -551,7 +551,9 @@ defmodule EliaWeb.ChatListTest do
   test "a chat's row marks the chat the operator started", %{conn: conn} do
     with_empty_store(fn ->
       [parent, started] = save_chats(2)
-      :ok = Store.save(started, [Message.user("where I left off")], task: Elia.Api.marker())
+
+      :ok =
+        Store.save(started, [Message.user("where I left off")], api_marker: Elia.Api.marker())
 
       child = Agent.new_id()
       on_exit(fn -> Store.delete(child) end)

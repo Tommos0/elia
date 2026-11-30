@@ -51,8 +51,10 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   (SESS-3).
 - **EAPI-13** A tool stops a chat's running turn (SESS-8), and a tool marks a
   chat done (DONE-1).
-- **EAPI-14** A chat the operator makes carries a marker in the task metadata the
-  chat already has, so it is told apart from a chat the user began (STORE).
+- **EAPI-14** A chat the operator makes carries a marker of its own in what is
+  saved about it, so it is told apart from a chat the user began; the marker is
+  not in the task metadata a sub-task owns, and a chat that has none is read as
+  a chat the user began (STORE).
 - ~~**EAPI-15** A chat the operator makes works in a worktree of its project
   rather than in the project's own folder, so an application running from that
   folder is not edited under it.~~ Removed: whether a chat works in a worktree is
@@ -62,8 +64,9 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   a sub-task: its page opens, the chat list marks it so the user tells it apart
   from a chat they began (EAPI-14), and marking it done writes no task result
   (UI-48).
-- **EAPI-18** A tool that names the operator's own chat is refused and changes
-  nothing (EAPI-11, EAPI-13).
+- **EAPI-18** A tool that acts on a chat — sending to it, stopping it or marking
+  it done — refuses the operator's own chat and changes nothing (EAPI-11,
+  EAPI-13). A tool that only reads a chat's state is not refused.
 
 ## Terms
 
@@ -98,8 +101,8 @@ a restart like any other. Which chat that is is what the settings hold (EAPI-4),
 so a restart picks up the same one.
 
 Two things are stored: the entry of EAPI-2, EAPI-3 and EAPI-4 in the settings
-database (CONF-1), and the marker of EAPI-14 in a chat's task metadata
-(STORE-16).
+database (CONF-1), and the marker of EAPI-14 in a saved field of a chat's own
+(STORE-56).
 
 The settings entry is new, so an entry written before this change holds no
 `token`, `max_text_bytes` or `operator_chat_id` at all — and neither does a
@@ -111,12 +114,27 @@ stored blank is stored blank: it refuses every caller rather than being replaced
 with a new one (EAPI-2). Deleting the entry gives a new token and a new operator
 chat, which refuses callers holding the old token.
 
-The marker of EAPI-14 goes in the task metadata a chat already has, beside the
-`parent_id` a sub-task carries (a chat the operator started has none), and a chat
-saved without it reads as a chat that is not the operator's — which is what the
-user's own chats are, so nothing older changes. A chat that carried no `task`
-metadata before this change is read the same way before and after it: no key is
-added by reading one.
+The marker of EAPI-14 is a key of its own in a chat's saved record
+(`api_marker`, STORE-56) and never the `task` a sub-task's metadata is written
+in (STORE-16), whose shape is a `parent_id` and, once the task ends, a result —
+a chat the operator started has neither.
+
+A chat saved without the marker reads as a chat that is not the operator's,
+which is what every chat the user began is, so nothing older changes; and a file
+with no `api_marker` entry is the shape every chat saved before this change
+already has, so no fixture in an older shape is needed. The one file that reads
+differently is one that holds the marker in `task` — the shape an earlier
+revision of this feature wrote while the marker rode there. It is read as a chat
+the user began, because the marker is read from its own key and never from
+`task`; the chat stays an ordinary chat of the user's either way, since
+`load_task/1` is `nil` for it (its `task` map carries no `parent_id`, STORE-16),
+so nothing nests it and no result is written to it.
+
+The marker is read back when a session for the chat starts (STORE-56), so a
+session that did not write it — the chat page's, the resumer's, one a follow-up
+message starts — holds it too and its next save keeps it. A save that gives no
+marker writes no entry, so a chat the user began carries none however often it
+is saved.
 
 ## Implementation
 
@@ -129,16 +147,27 @@ added by reading one.
   page's link to it opens an empty chat.
 - `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14,
   EAPI-18), a `Elia.Skill` the session is started with, and no other. A tool that
-  names the operator's own chat answers with a refusal and changes nothing.
-- `lib/elia/api.ex` — the marker of EAPI-14 and the toolset of EAPI-5 in one
-  place, with EAPI-4's answer to "is this chat the operator's?" read from the
-  settings and nothing else, so asking starts no session and writes nothing.
+  acts on a chat answers with a refusal for the operator's own chat and changes
+  nothing (EAPI-18); the tools that only read one are not refused.
+- `lib/elia/api.ex` — the marker of EAPI-14 (STORE-56) and the toolset of
+  EAPI-5 in one place, with EAPI-4's answer to "is this chat the operator's?"
+  read from the settings and nothing else, so asking starts no session and
+  writes nothing. It is the one place the marker's value is named: the store
+  saves and reads the key, and `marked?/1` says whether a value read from it is
+  the marker.
 - `lib/elia/api/config.ex` — the token of EAPI-2, the limit of EAPI-3 and the
   operator's chat of EAPI-4, in one entry of the settings database (CONF-1)
 - `lib/elia/agent/session.ex` — `put_operator_skills/1`, which puts the
   operator's tools in place for the chat the settings name, whichever way the
   session was started (EAPI-5). It runs at init, before a resume, so a resumed
-  chat keeps them.
+  chat keeps them. The marker of EAPI-14 is read from the chat's own key when a
+  session starts and written back with every save (STORE-56), so a chat the
+  operator started keeps it however it is reached and however often it is used.
+- `lib/elia/store.ex` — the marker's key (EAPI-14, STORE-56): `save/3` takes
+  `api_marker:` and writes it only when it is given, and `load_api_marker/1`
+  reads it back, or `nil` for a chat that has none. It is a key of the saved
+  record like any other, read by the same cheap `load_meta/1` a listing's other
+  per-chat values are read by (STORE-44, STORE-45).
 - `lib/elia_web/router.ex` — the single route, on a pipeline of its own, since
   the `:api` pipeline's `plug :accepts, ["json"]` would refuse a text request
   (EAPI-1)
@@ -150,9 +179,9 @@ added by reading one.
 - `lib/elia_web/chat_list.ex` and `lib/elia_web/chat_status.ex` — the mark a chat
   the operator started shows beside its status in the chat list, read from the
   marker of EAPI-14 and drawn the way the list marks a running terminal and a
-  live worktree (EAPI-17). `Elia.Store` is read as it is: the marker is in the
-  task metadata the chat already has, and the list reads it with
-  `Elia.Api.marked?/1`, so no stored shape changes.
+  live worktree (EAPI-17). The list reads the chat's own key with
+  `Elia.Api.marked?/1`, so it holds no copy of the marker's shape and a chat
+  whose metadata is a sub-task's is not marked.
 
 ## Tests
 
@@ -164,9 +193,15 @@ added by reading one.
   session was started, and the ordinary tools for every other chat — a tool call
   that needs approval answered without one, the tools that start, list, read,
   answer, message, stop and mark done a chat, an open call of each of the two
-  kinds reported and then answered, the marker of a chat the operator made, that
-  marking such a chat done writes no task result (EAPI-17), and the refusal of
-  each tool that names the operator's own chat (EAPI-18).
+  kinds reported and then answered, the marker of a chat the operator made and
+  that it survives a restart and a later use of the chat, a chat the user began
+  and a sub-task reading as unmarked (EAPI-14), that marking such a chat done
+  writes no task result (EAPI-17), and the refusal of each tool that acts on the
+  operator's own chat, with the two tools that only read a chat still reading it
+  (EAPI-18).
+- `test/elia/store_test.exs` — the marker's own key (STORE-56): what a save
+  writes, what `load_api_marker/1` reads back, and the `nil` it answers for a
+  chat that has none.
 - `test/elia_web/live/task_ui_test.exs` — the chat page of a chat the operator
   started: it opens, and no task header is drawn for it (EAPI-17).
 - `test/elia_web/live/chat_list_test.exs` — the chat list's mark of a chat the

@@ -748,16 +748,11 @@ defmodule EliaWeb.ChatList do
     do:
       "grid size-7 place-items-center rounded-none border border-base-300 text-base-content/40 transition hover:border-base-content/25 hover:text-base-content"
 
-  # EAPI-14, EAPI-17: whether the operator started the chat — its saved task
-  # metadata is the marker of EAPI-14, and it carries no `parent_id`, which is
-  # what tells it from a sub-task's (STORE-17). The marker is read by the one
-  # function that knows its shape, so the list holds no copy of it.
-  defp api_started?(chat) do
-    case Elia.Store.load_meta(chat.id) do
-      %{task: task} -> Elia.Api.marked?(task)
-      _ -> false
-    end
-  end
+  # EAPI-14, EAPI-17: whether the operator started the chat — the marker it
+  # carries in a saved field of its own (STORE-56), read by the one function
+  # that knows its shape, so the list holds no copy of it. The read is the
+  # store's cheap one: a `stat` and the identity-keyed decode cache (STORE-45).
+  defp api_started?(chat), do: Elia.Api.marked?(Elia.Store.load_api_marker(chat.id))
 
   # UI-113: what the dropdown's trigger says the chats behind it are and how
   # many of them the list holds.

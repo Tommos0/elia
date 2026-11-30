@@ -518,6 +518,40 @@ defmodule Elia.StoreTest do
     assert Store.load_task("../bad") == nil
   end
 
+  # STORE-56, EAPI-14: the marker a chat the API's operator started carries is a
+  # key of the chat's own and not the task metadata of STORE-16, which is a
+  # sub-task's parent and result.
+  test "a chat's API marker is saved in its own key and defaults to none" do
+    id = Elia.Agent.new_id()
+    on_exit(fn -> Store.delete(id) end)
+
+    target = Elia.Agent.new_id()
+    on_exit(fn -> Store.delete(target) end)
+
+    # A save that names no marker writes no key, so a chat the user began carries
+    # none — and that is the shape of every chat saved before this key existed.
+    :ok = Store.save(id, [Message.user("hi")])
+    assert Store.load_api_marker(id) == nil
+    refute Map.has_key?(Store.load_meta(id), :api_marker)
+
+    :ok = Store.save(id, [Message.user("hi")], api_marker: "elia_api")
+    assert Store.load_api_marker(id) == "elia_api"
+    assert [%Message{}] = Store.load(id)
+
+    # STORE-16: a sub-task's metadata is untouched by the marker, and the marker
+    # is not read out of it.
+    :ok =
+      Store.save(target, [Message.user("hi")],
+        task: %{parent_id: id, started_at: ~U[2026-01-02 03:04:05Z]}
+      )
+
+    assert Store.load_api_marker(target) == nil
+    assert Store.load_task(target) == %{parent_id: id, started_at: ~U[2026-01-02 03:04:05Z]}
+
+    assert Store.load_api_marker("missing-chat") == nil
+    assert Store.load_api_marker("../bad") == nil
+  end
+
   # STORE-16: a file an earlier version wrote carries keys this version doesn't —
   # a task `status`, `title`, `brief`, `parent_call_id`, `start_commit`, and a
   # result with `commit` and `files` (SUBTASK-9). It is read for the keys it has

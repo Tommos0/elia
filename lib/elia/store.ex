@@ -25,9 +25,11 @@ defmodule Elia.Store do
   Saves a chat. `opts[:model]` is the chat's model selection (MODEL-1) and
   `opts[:auto_approve]` its auto-approved tool names (STORE-14), `opts[:task]`
   the sub-task metadata of a chat started by `spawn_task` (STORE-16),
-  `opts[:project]` the id of the project it belongs to (STORE-19) and
-  `opts[:compaction]` its compaction state (COMPACT-24); each is kept alongside
-  the messages when given. `opts[:jail]` (a boolean) is the chat's jail setting
+  `opts[:api_marker]` the marker a chat the Elia API's operator started carries
+  (EAPI-14, STORE-56), `opts[:project]` the id of the project it belongs to
+  (STORE-19) and `opts[:compaction]` its compaction state (COMPACT-24); each is
+  kept alongside the messages when given. `opts[:jail]` (a boolean) is the
+  chat's jail setting
   (STORE-25) and is stored only when it is `false`, `opts[:limits]` the
   chat's turn limits (STORE-27), of which only the values that aren't the
   default (LIMIT-1) are stored, `opts[:title]` the chat's own title
@@ -52,6 +54,10 @@ defmodule Elia.Store do
     %{version: 1, messages: messages, created_at: created_at(id) || now, updated_at: now}
     |> put_given(:model, opts[:model])
     |> put_given(:task, opts[:task])
+
+    # EAPI-14, STORE-56: the marker of a chat the API's operator started, in a
+    # field of its own rather than in the task metadata a sub-task owns.
+    |> put_given(:api_marker, opts[:api_marker])
     |> put_given(:project_id, opts[:project])
 
     # STORE-30: the turn the chat's session is running. A save that doesn't give
@@ -427,6 +433,24 @@ defmodule Elia.Store do
   def load_task(id) do
     case load_meta(id) do
       %{task: %{parent_id: _} = task} -> Map.take(task, [:parent_id, :started_at, :result])
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The marker a chat the Elia API's operator started carries, or `nil`
+  (EAPI-14, STORE-56): the value the save was given for a chat that has one,
+  and `nil` for a chat that is missing, unreadable, corrupt or has none — which
+  is every chat the user began. It is the store's read of the key and nothing
+  more; whether that value *is* the marker is `Elia.Api.marked?/1`, so the
+  marker's shape is named in one place.
+  """
+  @spec load_api_marker(binary()) :: binary() | nil
+  def load_api_marker(id) do
+    with %{api_marker: marker} <- load_meta(id),
+         true <- is_binary(marker) do
+      marker
+    else
       _ -> nil
     end
   end

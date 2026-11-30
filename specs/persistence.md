@@ -33,6 +33,7 @@ values a save can carry, deleting a chat, and the two tables themselves.
   | `auto_approve` | a list of tool-name strings | when the chat auto-approves a tool (STORE-14, APPR-8) | yes — an empty list is not written (STORE-14) |
   | `project_id` | a project id (a string) | when the chat belongs to a project (STORE-19, PROJ-9) | yes — `nil` is not written (STORE-19) |
   | `task` | a map: the sub-task metadata of a chat started by `spawn_task` (STORE-16) | when the chat is a sub-task chat | yes — a chat that is no sub-task carries no entry (STORE-16) |
+  | `api_marker` | a string: the marker of a chat the Elia API's operator started (STORE-56, EAPI-14) | when the chat is one the operator started (EAPI-14) | yes — a chat the user began carries no entry (STORE-56) |
   | `compaction` | a map: the chat's compaction state (STORE-21, COMPACT-24) | when the chat has compaction state | yes — a chat with none carries no entry (STORE-21) |
   | `jail` | `false` | only when the chat's jail is off (STORE-25) | yes — the jail is on by default (ISOL-16) |
   | `network` | a map: the chat's network mode (STORE-53, NET-1) | when the save names a network setting (STORE-53) | yes — a save that names none writes no entry, which reads as the default of NET-1 (STORE-54) |
@@ -242,6 +243,15 @@ values a save can carry, deleting a chat, and the two tables themselves.
   ignored: a file written with them is read for the keys it has.
   `load_task/1` returns it, or `nil` when the chat is missing, unreadable,
   corrupt or has none.
+- **STORE-56** `save/3` takes `api_marker:` (a string) and stores it as
+  `api_marker`, the marker a chat the Elia API's operator started carries
+  (EAPI-14); `load_api_marker/1` returns it, or `nil` when the chat is missing,
+  unreadable, corrupt or has none — which is every chat the user began. It is a
+  key of its own and never the `task` of STORE-16: that key's shape is a
+  sub-task's `parent_id` and its result, a chat the operator started is not a
+  sub-task, and `load_task/1` is `nil` for it. A save that gives no marker
+  writes no entry, so a chat the user began carries none, and a file written
+  before this key existed reads as one that has none.
 - **STORE-21** `save/3` takes `compaction:` (the chat's compaction state, a map,
   COMPACT-24) and stores it as `compaction`, so the summary, the ledger, the pin
   set, how far the ladder has gone and the chat's own compaction options

@@ -69,6 +69,11 @@ defmodule Elia.Agent.Session do
     :title_by,
     # Sub-task metadata when the chat was started by `spawn_task` (STORE-16).
     :task_meta,
+    # The marker of EAPI-14 (STORE-56) when the Elia API's operator started this
+    # chat, nil otherwise. Held here as well as in the file, because a save
+    # writes the chat's record whole: a session that did not hold it dropped the
+    # marker on the chat's next use.
+    :api_marker,
     messages: [],
     status: :idle,
     # The chat's compaction state (COMPACT-24): how far the ladder has gone, the
@@ -126,6 +131,7 @@ defmodule Elia.Agent.Session do
   @state_fields [
     :settings,
     :task_meta,
+    :api_marker,
     :project,
     :workspace,
     :compaction,
@@ -202,9 +208,10 @@ defmodule Elia.Agent.Session do
   @impl true
   # SESS-15: a state from before `:settings` (SESS-41), `:task_meta`, `:project`,
   # `:workspace`, `:compaction`, `:pause`, `:turn` (INTR-1), `:title`, `:input`
-  # (ASK), `:done` (DONE-1) or `:cwd` (WD-1) existed is a session that outlived
-  # a hot reload: its state is upgraded before the message it was sent is
-  # handled, since reading a field it lacks would raise.
+  # (ASK), `:done` (DONE-1), `:cwd` (WD-1) or `:api_marker` (EAPI-14, STORE-56)
+  # existed is a session that outlived a hot reload: its state is upgraded before
+  # the message it was sent is handled, since reading a field it lacks would
+  # raise.
   def handle_call(msg, from, state) do
     state = if current?(state), do: state, else: upgraded(state)
     dispatch(msg, from, state)
@@ -228,6 +235,13 @@ defmodule Elia.Agent.Session do
     state =
       fill_missing(old, state, :task_meta, fn s ->
         if(s.persist, do: Elia.Store.load_task(s.id))
+      end)
+
+    # EAPI-14, STORE-56: the marker of a chat the API's operator started, read
+    # from the chat's own field.
+    state =
+      fill_missing(old, state, :api_marker, fn s ->
+        if(s.persist, do: Elia.Store.load_api_marker(s.id))
       end)
 
     state = fill_missing(old, state, :settings, &upgraded_settings(old, &1))
@@ -937,6 +951,10 @@ defmodule Elia.Agent.Session do
       messages: if(persist, do: Elia.Store.load(opts[:id]), else: []),
       settings: settings,
       task_meta: opts[:task] || if(persist, do: Elia.Store.load_task(opts[:id])),
+      # EAPI-14, STORE-56: the marker a chat the API's operator started carries,
+      # read from the chat's own saved field — so the session that wrote it and
+      # one started for the chat later both hold it, and every save keeps it.
+      api_marker: if(persist, do: Elia.Store.load_api_marker(opts[:id])),
       compaction: initial_compaction(opts[:id], persist, opts[:compaction]),
       title: if(persist, do: Elia.Store.load_title(opts[:id])),
       # TITLE-9, STORE-55: "user" when the chat's title was set by hand.
@@ -1567,6 +1585,9 @@ defmodule Elia.Agent.Session do
         model: settings(state).model,
         auto_approve: auto,
         task: Map.get(state, :task_meta),
+        # EAPI-14, STORE-56: the marker the chat carries, written back as this
+        # session holds it — the chat's own field, and never `:task`.
+        api_marker: Map.get(state, :api_marker),
         project: project(state).id,
         compaction: saved_compaction(Map.get(state, :compaction)),
         jail: settings(state).jail,
@@ -2026,8 +2047,9 @@ defmodule Elia.Agent.Session do
   # waiting `await_task` returns it (SUBTASK-27). A chat whose result is already
   # saved keeps it (SUBTASK-13), and a chat that isn't a sub-task's is left
   # alone: a result belongs to a chat that has the `parent_id` a sub-task's
-  # metadata carries (STORE-17), so a chat the operator started — whose metadata
-  # is the marker of EAPI-14 and no parent (EAPI-17) — gets none.
+  # metadata carries (STORE-17), so a chat the operator started — which has no
+  # task metadata at all, its marker being a field of its own (EAPI-14, EAPI-17)
+  # — gets none.
   defp end_task(%{task_meta: %{parent_id: parent}} = state) when is_binary(parent) do
     if Map.has_key?(state.task_meta, :result) do
       state

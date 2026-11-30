@@ -109,9 +109,10 @@ defmodule EliaWeb.ChatLive do
         # UI-57: the message of this chat's pause, when its turn is paused.
         pause: snapshot.pause,
         # UI-48, EAPI-17: this chat's own task metadata, when it is a task
-        # chat's. A chat the operator started carries the marker of EAPI-14 in
-        # the same key and is no task (it has no parent), which is why the
-        # header is only drawn for a chat that is one.
+        # chat's — a sub-task's, which is the one that names the chat that
+        # started it. A chat the operator started is an ordinary chat of the
+        # user's: the marker of EAPI-14 is a saved field of its own (STORE-56),
+        # not task metadata, so no header is drawn for it.
         task: task(snapshot.task),
         parent_title: parent_title(snapshot.task),
         chats_open: false,
@@ -2859,15 +2860,12 @@ defmodule EliaWeb.ChatLive do
 
   ## Task header (UI-48)
 
-  # UI-48, EAPI-14, EAPI-17: the task metadata the header is about — a
-  # sub-task's, which is the one that names the chat that started it. A chat the
-  # operator started carries the marker of EAPI-14 in the same key (STORE-16)
-  # and no `parent_id`: it is an ordinary chat of the user's, so it has no
-  # header, and rendering one for it read a key it does not have.
-  defp task(%{parent_id: _} = task_meta) do
-    if Elia.Api.marked?(task_meta), do: nil, else: task_meta
-  end
-
+  # UI-48, EAPI-17: the task metadata the header is about — a sub-task's, which
+  # is the one that names the chat that started it. A chat the operator started
+  # is an ordinary chat of the user's: its marker is a saved field of its own
+  # (EAPI-14, STORE-56) and its task metadata is empty, so it has no header —
+  # and rendering one for metadata with no parent read a key it does not have.
+  defp task(%{parent_id: _} = task_meta), do: task_meta
   defp task(_task_meta), do: nil
 
   defp parent_title(%{parent_id: parent_id}), do: Elia.Store.chat_title(parent_id)

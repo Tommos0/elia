@@ -704,15 +704,16 @@ defmodule EliaWeb.TaskUITest do
   # EAPI-17, UI-48: a chat the operator started is an ordinary chat of the
   # user's, so its page opens — and no task header is drawn for it, since the
   # header is about the `parent_id` a sub-task's metadata carries and this chat
-  # has none. The session is the one `start_chat` hands the marker to, which is
-  # what the page's snapshot holds until a save writes the chat's metadata whole.
+  # has no task metadata at all: its marker is a saved field of its own
+  # (EAPI-14, STORE-56).
   test "a chat the operator started opens as an ordinary chat", %{conn: conn} do
     id = Agent.new_id()
     on_exit(fn -> Store.delete(id) end)
 
-    :ok = Store.save(id, [], task: Elia.Api.marker())
-    {:ok, _pid} = Agent.ensure_started(id, task: Elia.Api.marker())
-    assert Agent.snapshot(id).task == Elia.Api.marker()
+    :ok = Store.save(id, [], api_marker: Elia.Api.marker())
+    {:ok, _pid} = Agent.ensure_started(id)
+    assert Agent.snapshot(id).task == nil
+    assert Store.load_api_marker(id) == Elia.Api.marker()
 
     {:ok, view, _html} = live(conn, ~p"/c/#{id}")
 

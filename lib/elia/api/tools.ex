@@ -11,16 +11,20 @@ defmodule Elia.Api.Tools do
   terminal — the work happens in the chat that is started, under that chat's own
   project, and never here.
 
-  A chat made here carries the marker of EAPI-14 in the task metadata the store
-  already keeps, so it is told apart from a chat the user began (`Elia.Api`). It
-  carries no `parent_id`, so it is not a sub-task either: `Elia.Store.load_task/1`
-  is `nil` for it and the chat list does not nest it.
+  A chat made here carries the marker of EAPI-14 in a field of its own in what
+  the store keeps (STORE-56), so it is told apart from a chat the user began
+  (`Elia.Api`). Its task metadata is empty, so it is not a sub-task either:
+  `Elia.Store.load_task/1` is `nil` for it and the chat list does not nest it.
 
   Nothing this module answers with is a change of its own: every operation is
   the one its own spec defines (SESS, APPR, ASK, DONE, STOP) and a refusal
-  changes nothing. A tool that names the operator's own chat is refused rather
-  than obeyed (EAPI-18): a caller that reached it would be asking the operator to
-  stop its own running turn or mark its own chat done.
+  changes nothing. A tool that acts on a chat — sending to it, stopping it or
+  marking it done — refuses the operator's own chat rather than obeying it
+  (EAPI-18): a caller that reached it would be asking the operator to stop its
+  own running turn or mark its own chat done. A tool that only reads a chat's
+  state is not refused: reading the operator's own state is a caller's business,
+  and refusing `answer_call` would stop a caller approving the operator's own
+  `start_chat`.
   """
 
   @behaviour Elia.Skill
@@ -224,7 +228,8 @@ defmodule Elia.Api.Tools do
   @doc """
   The `start_chat` tool (EAPI-8, EAPI-14): makes a chat in the project named, with
   `task` as its first message, and answers with its id. The chat exists before its
-  session does, in that project, carrying the marker of EAPI-14, so a start whose
+  session does, in that project, carrying the marker of EAPI-14 (STORE-56), so a
+  start whose
   task is never sent leaves a chat the user can open and delete like any chat.
   """
   @spec start_chat(map(), map()) :: {:ok, binary()} | {:error, binary()}
@@ -235,12 +240,13 @@ defmodule Elia.Api.Tools do
          {:ok, project} <- project(input["project"]) do
       id = Agent.new_id()
 
-      :ok = Store.save(id, [], project: project.id, task: Elia.Api.marker())
+      :ok = Store.save(id, [], project: project.id, api_marker: Elia.Api.marker())
 
-      # EAPI-14: the marker is handed to the session too, so that every save the
-      # chat makes keeps it — a save writes the chat's metadata whole, and a
-      # session that was not told would drop the key on its first turn.
-      case Agent.ensure_started(id, project: project, task: Elia.Api.marker()) do
+      # EAPI-14, STORE-56: the marker is saved before the session starts, and the
+      # session reads it back from the chat's own field when it starts
+      # (`Elia.Store.load_api_marker/1`) — so every save the chat makes keeps it,
+      # where a session that did not hold it dropped it on the chat's first use.
+      case Agent.ensure_started(id, project: project) do
         {:ok, _pid} ->
           # The task is the chat's first user message, and the chat works in its
           # project's folder (PROJ-9) as any chat of that project does.

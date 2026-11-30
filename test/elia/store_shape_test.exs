@@ -114,6 +114,9 @@ defmodule Elia.StoreShapeTest do
       }
     ]
 
+  # EAPI-14, STORE-56: the marker a chat the API's operator started carries.
+  defp option("api_marker"), do: [api_marker: Elia.Api.marker()]
+
   defp option("compaction"),
     do: [compaction: %{level: 2, covered: 5, summary: "so far", pins: [{1, nil}], ledger: ["x"]}]
 
