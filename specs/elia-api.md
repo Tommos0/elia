@@ -66,7 +66,8 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   (UI-48).
 - **EAPI-18** A tool that acts on a chat — sending to it, stopping it or marking
   it done — refuses the operator's own chat and changes nothing (EAPI-11,
-  EAPI-13). A tool that only reads a chat's state is not refused.
+  EAPI-13). A tool that only reads a chat's state, or answers a call in it, is
+  not refused.
 
 ## Terms
 
@@ -148,7 +149,8 @@ is saved.
 - `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14,
   EAPI-18), a `Elia.Skill` the session is started with, and no other. A tool that
   acts on a chat answers with a refusal for the operator's own chat and changes
-  nothing (EAPI-18); the tools that only read one are not refused.
+  nothing (EAPI-18); the tools that only read one, and the one that answers a
+  call in it, are not refused.
 - `lib/elia/api.ex` — the marker of EAPI-14 (STORE-56) and the toolset of
   EAPI-5 in one place, with EAPI-4's answer to "is this chat the operator's?"
   read from the settings and nothing else, so asking starts no session and

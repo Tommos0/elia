@@ -371,7 +371,9 @@ Unchanged and backward compatible, with nothing to migrate. Nothing this change
 does alters what a save writes, and STORE-48 refuses only a decodable file that
 isn't of the shape STORE-1's table states — a shape every save writes (STORE-1,
 STORE-42) — so a chat saved by an older version loads and lists exactly as it
-did. The
+did. A key added to that table since — the marker of STORE-56 — is one an older
+file does not carry, and a file that lacks it loads and lists as it did, which
+is what makes the addition backward compatible rather than a migration. The
 cache of STORE-45 lives in memory only, and `load_meta/1` (STORE-44) reads the
 keys STORE-1's table already states, so nothing written to `.elia/sessions/`
 changes: an older file loads and lists as it did before, and a file written now
