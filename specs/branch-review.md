@@ -8,16 +8,15 @@ before it lands. It is an instruction a chat carries — the bullet in `AGENTS.m
 with the process beside it in `docs/agents/harness.md` — rather than a harness
 gate: the merge stays the chat's own `git` step (DEPLOY-13), and the review is
 what the chat does before it takes that step. The change is read with fresh eyes,
-on a model that did not write it, and the user — not the reviewer — decides
-whether it lands.
+and the user — not the reviewer — decides whether it lands.
 
 ## Requirements
 
 - **REVIEW-1** A branch of Elia's own project is reviewed before it merges into
   the trunk, and the merge waits for that review: the chat starts a review of
   the branch as a sub-task (SUBTASK-2) whose brief names the branch and the
-  trunk, on a model other than the one the chat wrote the code with where the
-  provider offers one (SUBTASK-6).
+  trunk. The review runs on the writing chat's own model, as every sub-task
+  does (SUBTASK-6).
 
 - **REVIEW-2** A review reads the diff from the trunk to the branch's tip, the
   specs that diff touches and the tests those specs name, and changes nothing:
@@ -43,8 +42,8 @@ whether it lands.
 - A merge the harness makes, and a review the harness enforces: the review is an
   instruction and the merge is the chat's own step (DEPLOY-13). An earlier draft
   of this spec had a merge tool that gated a branch; it was dropped.
-- The reviewer's model as a chat setting (CSET, STORE): the instruction names
-  the model at the spawn (SUBTASK-2, REVIEW-1).
+- The reviewer's model as a chat setting (CSET, STORE): a review is an ordinary
+  sub-task and takes the writing chat's model (SUBTASK-6, REVIEW-1).
 - Fixing what a review found (REVIEW-2, REVIEW-6), and any review of the trunk
   rather than of a branch about to land.
 - A review of a branch in another project: that project's tree lands work its

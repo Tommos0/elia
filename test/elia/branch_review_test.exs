@@ -15,11 +15,11 @@ defmodule Elia.BranchReviewTest do
     agents = File.read!(@agents)
 
     # REVIEW-1: the branch is reviewed by a sub-task briefed with the branch and
-    # the trunk, on a model other than the one that wrote the code, and the
-    # merge waits for it.
+    # the trunk, on the same model as the chat that wrote the code, and the merge
+    # waits for it.
     assert agents =~ "merges into the trunk it is reviewed by a sub-task"
     assert agents =~ "its brief names the branch and the trunk"
-    assert agents =~ "a model other than the one you wrote the code with"
+    assert agents =~ "it runs on the same model as this chat"
     assert agents =~ "specs/branch-review.md"
 
     # REVIEW-2: the review reads and reports; it changes nothing.

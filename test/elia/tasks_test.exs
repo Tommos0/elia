@@ -379,6 +379,9 @@ defmodule Elia.TasksTest do
     assert [%Elia.Tool{name: "spawn_task"} = spawn | _] = Elia.Skills.Tasks.tools()
     assert spawn.description =~ ".tasks/"
     assert spawn.input_schema["properties"]["brief"]["description"] =~ ".tasks/"
+    # SUBTASK-2, SUBTASK-6: and no `model` — a child runs on the chat's own model.
+    refute Map.has_key?(spawn.input_schema["properties"], "model")
+    assert spawn.input_schema["required"] == ["title", "brief"]
   end
 
   # SUBTASK-2, SUBTASK-5, SUBTASK-6, SUBTASK-9, SUBTASK-13, SUBTASK-15,
@@ -396,8 +399,7 @@ defmodule Elia.TasksTest do
           reply([
             spawn_call(%{
               "title" => "Add file",
-              "brief" => "Create child.txt and commit it.",
-              "model" => "other-model"
+              "brief" => "Create child.txt and commit it."
             })
           ])
 
@@ -452,16 +454,24 @@ defmodule Elia.TasksTest do
     assert Message.text_content(brief) =~ "report.md"
     assert Message.text_content(brief) =~ "beside the brief file"
 
-    # SUBTASK-1, SUBTASK-6: the child's own tools, and the model that was asked
-    # for. It has `mark_done` and no sub-task tool, and no `tasks` skill.
+    # SUBTASK-1, SUBTASK-6: the child's own tools. It has `mark_done` and no
+    # sub-task tool, and no `tasks` skill.
     assert "mark_done" in tool_names(request)
     refute "spawn_task" in tool_names(request)
     refute "await_task" in tool_names(request)
     refute "finish_task" in tool_names(request)
     assert request.system =~ "## Skill: done\n"
     refute request.system =~ "## Skill: tasks\n"
-    assert request.model == "other-model"
-    assert %{model: "other-model"} = Agent.snapshot(child).settings.model
+
+    # SUBTASK-6: and the child runs on this chat's own model — `spawn_task`
+    # names none — so its call reaches the provider with the model this chat's
+    # own first call reached it with.
+    [parent_call | _] = FakeLLM.requests()
+
+    assert Map.take(request, [:provider, :model]) ==
+             Map.take(parent_call, [:provider, :model])
+
+    assert Agent.snapshot(child).settings.model == Agent.snapshot(parent).settings.model
     assert Elia.Settings.get(:model) == default_model
 
     # LIMIT-5, LOOP-16: the spawn sets the child no limits of its own — it starts

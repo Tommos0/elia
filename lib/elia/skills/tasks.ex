@@ -138,10 +138,6 @@ defmodule Elia.Skills.Tasks do
               "description" =>
                 "The work the sub-task is given, by convention the absolute path of " <>
                   "`.tasks/<chat id>/<n>/brief.md` to read, with the report's path beside it"
-            },
-            "model" => %{
-              "type" => "string",
-              "description" => "Model id on the current provider (default: this chat's model)"
             }
           },
           "required" => ["title", "brief"]
@@ -235,11 +231,11 @@ defmodule Elia.Skills.Tasks do
     :ok = Store.save(child_id, [], task: task, project: project && project.id, title: title)
 
     opts = [
-      loop_opts: child_loop_opts(ctx, input["model"], workspace),
+      loop_opts: child_loop_opts(ctx, workspace),
       task: task,
-      # SUBTASK-6: the child's model is the spawn's, on the parent's provider, or
-      # the parent's own.
-      selection: child_selection(parent, input["model"]),
+      # SUBTASK-6: the child runs on the parent's own model and provider — the
+      # spawn names no model.
+      selection: parent.settings.model,
       # SUBTASK-6: the child inherits a copy of the parent's auto-approved tools
       # so the user doesn't approve them all over again.
       auto_approve: parent.settings.auto_approve,
@@ -268,13 +264,12 @@ defmodule Elia.Skills.Tasks do
 
   # SUBTASK-5, SUBTASK-1: the child's loop options are the parent's, minus what
   # belongs to the parent's own chat — its skills, its limits and its identity —
-  # plus the child's own skill set (the ordinary registry minus `tasks`), its
-  # model and its workspace.
-  defp child_loop_opts(ctx, model, workspace) do
+  # plus the child's own skill set (the ordinary registry minus `tasks`) and
+  # its workspace — the parent's model included, since the spawn names none.
+  defp child_loop_opts(ctx, workspace) do
     parent_opts = ctx[:loop_opts] || []
     project = ctx[:project]
     llm = Keyword.get(parent_opts, :llm, %{})
-    llm = if is_binary(model), do: Map.put(llm, :model, model), else: llm
 
     parent_opts
     |> Keyword.drop([
@@ -293,17 +288,6 @@ defmodule Elia.Skills.Tasks do
       llm: llm,
       workspace: workspace
     )
-  end
-
-  # The child's selection: the parent's, or `model` on the parent's provider (SUBTASK-6).
-  defp child_selection(parent, model) do
-    if is_binary(model),
-      do: %{
-        provider: Elia.LLM.selection(parent.settings.model).provider,
-        model: model,
-        name: model
-      },
-      else: parent.settings.model
   end
 
   ## Awaiting the result (SUBTASK-27)

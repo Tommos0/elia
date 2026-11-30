@@ -49,11 +49,12 @@ built.
   has, `mark_done` (DONE-6) among them. There is no child-only tool.
 
 - **SUBTASK-2** `spawn_task` takes a `title` (the child chat's own title,
-  TITLE-3) and a `brief` (the whole of the child's input), and optionally a
-  `model` (SUBTASK-6). It starts the child (SUBTASK-5) and returns as soon as it
-  has started, as JSON: `{"task_id", "title", "status"}`, where `status` is the
-  child chat's own status (UI-59) — `working`, since its first turn has just
-  started. Waiting for the child is `await_task` (SUBTASK-27).
+  TITLE-3) and a `brief` (the whole of the child's input), and no `model` — a
+  child runs on the chat's own model (SUBTASK-6). It starts the child
+  (SUBTASK-5) and returns as soon as it has started, as JSON: `{"task_id",
+  "title", "status"}`, where `status` is the child chat's own status (UI-59) —
+  `working`, since its first turn has just started. Waiting for the child is
+  `await_task` (SUBTASK-27).
 
 - ~~**SUBTASK-3** The child-only tool `finish_task(status, summary,
   questions?)` records the result: `status` is `"done"`, `"blocked"` or
@@ -80,7 +81,7 @@ built.
 - **SUBTASK-5** Starting a child creates the child chat with the metadata of a
   child — the id of the chat that started it (STORE-16, STORE-17) — and with the
   task's title as its own (STORE-32, TITLE-3), then starts its session with the
-  parent's loop options (its model unless `model` overrides it, MODEL-2; its
+  parent's loop options (its model, MODEL-2; its
   auto-approved tools, APPR-8, APPR-12; its jail, ISOL-2) and sends the brief as
   the child's first user message, wrapped in a preamble that tells it: it is a
   sub-task agent; work only from this brief and don't ask for more; commit your
@@ -91,10 +92,9 @@ built.
   for anything the child does.
 
 - **SUBTASK-6** The child's session starts with the parent's auto-approved
-  tools (APPR-8) and no approval inheritance beyond that, and with the model
-  the spawn named or the parent's (MODEL-2). A `spawn_task` call with an
-  unknown model is refused before anything is created, with the provider's
-  error.
+  tools (APPR-8) and no approval inheritance beyond that, and on the parent's
+  own model and provider (MODEL-2): `spawn_task` names no model, so a child is
+  never a different model from the chat that started it.
 
 - ~~**SUBTASK-7** A `{:subtask, call_id, child_id, status}` event is
   broadcast on the parent's topic when a child starts and when its task's
