@@ -114,18 +114,20 @@ defmodule Elia.Skills.Network do
   # a command was limited by holds its project's entries too (NET-28).
   defp allow_chat(host, ctx) do
     id = Map.get(ctx, :session_id)
-    setting = is_binary(id) && Elia.Agent.network_setting(id)
 
-    if is_map(setting) do
-      case Elia.Agent.set_network(id, Elia.Net.add_host(setting, host)) do
-        :ok -> {:ok, allowed_chat(host, setting, ctx)}
-        {:error, message} -> {:error, message}
-      end
-    else
-      {:error,
-       "This chat has no running session, so #{host} was not allowed: nothing " <>
-         "reaches it, and nothing was added to anything."}
+    # NET-40: the host joins the entries the chat names of its own as one
+    # operation, so a host another answer adds at the same time — the other
+    # request of one step — is not lost to this one.
+    case is_binary(id) && Elia.Agent.add_network_host(id, host) do
+      {:ok, setting} -> {:ok, allowed_chat(host, setting, ctx)}
+      {:error, message} when is_binary(message) -> {:error, message}
+      _no_session -> {:error, not_running(host)}
     end
+  end
+
+  defp not_running(host) do
+    "This chat has no running session, so #{host} was not allowed: nothing " <>
+      "reaches it, and nothing was added to anything."
   end
 
   defp allow_project(host, ctx) do

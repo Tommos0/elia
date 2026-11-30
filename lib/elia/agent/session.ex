@@ -365,6 +365,24 @@ defmodule Elia.Agent.Session do
     end
   end
 
+  # NET-40: an answer that allows a host adds it to the entries the chat names of
+  # its own as one operation — the setting is read and written here, in the
+  # process that holds it, so two answers that arrive at the same time (two
+  # requests in one step) both leave their host in the list (NET-33, NET-36).
+  defp dispatch({:add_network_host, host}, _from, state) do
+    if Elia.Net.Allowlist.valid?(host) do
+      setting = Elia.Net.add_host(settings(state).network, host)
+      state = apply_settings(state, %{network: setting})
+      # As for any other settings change, an empty chat is saved with its first
+      # message (SESS-14, CSET-6).
+      state = if state.messages == [], do: state, else: save(state)
+      broadcast(state, {:settings, public_settings(state)})
+      {:reply, {:ok, settings(state).network}, state}
+    else
+      {:reply, {:error, "#{inspect(host)} is not a host an allowlist can hold (NET-7)"}, state}
+    end
+  end
+
   # COMPACT-10, COMPACT-45: compact an idle chat on demand, ignoring the threshold
   # and the target (and without needing a window, which only gates COMPACT-7). A
   # chat that is mid-turn, or whose summary is still being folded, is busy.

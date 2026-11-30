@@ -194,14 +194,32 @@ defmodule Elia.Projects do
   Adds entries to a project's allowlist (NET-33, PROJ-49): each one the list
   does not hold yet goes to its end, so an entry it already holds leaves it as
   it is. A list holding an entry that is not one of NET-7's forms is
-  `{:error, entry}` and stores nothing.
+  `{:error, entry}` and stores nothing. The read and the write are one operation
+  (NET-41), so two additions at the same time — two host requests of one chat
+  answered together, or one in each of two chats of the project — both land.
   """
   @spec add_allowlist(t() | binary(), term()) :: {:ok, t()} | {:error, binary()}
-  def add_allowlist(project, entries) do
+  def add_allowlist(%{id: @harness_id} = project, entries) do
     with {:ok, hosts} <- Allowlist.parse(entries) do
-      set_allowlist(project, Enum.uniq(allowlist(project) ++ hosts))
+      # CONF-29: Elia's own project keeps its list in the settings database,
+      # whose own update is one operation, so nothing needs locking here.
+      hosts = Settings.update(@allowlist_key, [], &Enum.uniq(Allowlist.clean(&1) ++ hosts))
+      {:ok, Map.put(project, :allowlist, hosts)}
     end
   end
+
+  def add_allowlist(project, entries) do
+    with {:ok, hosts} <- Allowlist.parse(entries) do
+      locked(fn -> set_allowlist(project, Enum.uniq(allowlist(project) ++ hosts)) end)
+    end
+  end
+
+  # NET-41: an addition to a list is a read of the registry and a write of it,
+  # and two of them at the same time would each build their list from the same
+  # file and lose the other's entry. The lock makes the pair one operation. It
+  # is a lock rather than a process of the registry's own because the supervisor
+  # a hot reload cannot add a child to (DEPLOY-6) is the tree this write is in.
+  defp locked(fun), do: :global.trans({__MODULE__, self()}, fun)
 
   @doc """
   A project's directories (PROJ-60, ISOL-34): what its chats' jails hold beside

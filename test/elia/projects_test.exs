@@ -465,6 +465,34 @@ defmodule Elia.ProjectsTest do
     assert Projects.allowlist(nil) == []
   end
 
+  # NET-41: two additions at the same time both land — the read of the registry
+  # and the write of it are one operation, so neither addition is built from a
+  # list the other has already replaced.
+  test "two additions to a project's allowlist at the same time both land" do
+    {:ok, project} = Projects.create("Race", Workspace.root())
+
+    assert both_land(fn host -> Projects.add_allowlist(project, [host]) end)
+    assert Enum.sort(Projects.allowlist(project)) == ["api.example.com", "cdn.example.com"]
+  end
+
+  # NET-41: Elia's own project's list, which the settings database holds, is
+  # added to the same way.
+  test "two additions to Elia's own allowlist at the same time both land" do
+    assert both_land(fn host -> Projects.add_allowlist(Projects.harness(), [host]) end)
+
+    assert Enum.sort(Projects.allowlist(Projects.harness())) ==
+             ["api.example.com", "cdn.example.com"]
+  end
+
+  # Two additions, started together, each in its own process — as two answers of
+  # one step are (LOOP-10).
+  defp both_land(add) do
+    ["api.example.com", "cdn.example.com"]
+    |> Enum.map(fn host -> Task.async(fn -> add.(host) end) end)
+    |> Task.await_many()
+    |> Enum.all?(&match?({:ok, _project}, &1))
+  end
+
   # PROJ-60, PROJ-61, ISOL-34: a project's directories are read as its chats'
   # jails hold them — the absolute path of a directory and whether it is bound
   # read-only — saved from the text of the field, and read back by the project's

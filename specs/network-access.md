@@ -136,6 +136,17 @@ decrypted — so an allowlist is by host name, which is what the user writes.
   is filled only by an answer that names the project (NET-32), so a wider
   allowance is never spent by a word the user did not choose.
 
+- **NET-40** An answer that allows a host for the chat (NET-33) is applied to
+  the entries the chat names of its own as one operation: two answers that
+  arrive at the same time — two requests in one step, answered one after the
+  other — both leave their host in the list, and neither is lost to the other
+  (NET-36).
+- **NET-41** An answer that allows a host for the project is applied to the
+  project's list as one operation in the same way: two answers that arrive at
+  the same time — two requests in one step of one chat, or one in each of two
+  chats of the project — both leave their host in the list (NET-28, NET-33,
+  PROJ-49).
+
 ### What a command gets
 
 - **NET-12** In unrestricted mode a command's network is the host's and the
@@ -269,10 +280,12 @@ script, bound into the jail read-only, that listens on the namespace's loopback
 and carries it to the proxy's socket), `Elia.Shell` (the namespace and the relay
 in the argv, the proxy's environment, and where the limit cannot be built),
 `Elia.Terminal.Session` (a session's proxy and namespace), `Elia.Agent.Session`
-(the setting, its event, its save), `Elia.Store` (`save/3`'s `network:`,
-`load_network/1`), `Elia.Skills.Shell`, `Elia.Skills.Folder` and `Elia.Harness`
+(the setting, its event, its save, and the one operation an answer that allows a
+host is, NET-40), `Elia.Store` (`save/3`'s `network:`, `load_network/1`),
+`Elia.Skills.Shell`, `Elia.Skills.Folder` and `Elia.Harness`
 (pass the chat's setting from the tool context), `Elia.Skills.Tasks` (the
-child's copy), `Elia.Projects` (a project's allowlist and where it is stored),
+child's copy), `Elia.Projects` (a project's allowlist, where it is stored, and
+the one operation an addition to it is, NET-41),
 `Elia.Net` (a setting that carries the chat's
 own entries, and the lists an effective setting holds), `Elia.Skills.Network`
 (the tool, and which list an answer fills), `EliaWeb.ChatSettingsLive` (the
@@ -300,11 +313,13 @@ request card's decisions).
   whose file names no mode, one written before this change, and a chat that has
   never been saved — STORE-53, STORE-54).
 - `test/elia/agent_test.exs` and `test/elia/tasks_test.exs` (the setting, its
-  event, the child's copy of the mode and of its parent's own entries, and the
-  request that waits for an answer with the answer reaching the tool — NET-3,
-  NET-4, NET-31, NET-37).
+  event, the child's copy of the mode and of its parent's own entries, the
+  request that waits for an answer with the answer reaching the tool, and two
+  requests in one step whose two answers both land — NET-3, NET-4, NET-31,
+  NET-37, NET-40, NET-41).
 - `test/elia/projects_test.exs` (a project's allowlist read, saved and cleaned,
-  and Elia's own project's list — NET-28, PROJ-49).
+  Elia's own project's list, and two additions to one list at the same time —
+  NET-28, NET-41, PROJ-49).
 - `test/elia/skills/network_test.exs` (the tool's shape, the answer that allows
   for the chat and the one that allows for the project, the one that doesn't, an
   entry that is not one of NET-7's forms, a chat whose mode is not allowlist, an

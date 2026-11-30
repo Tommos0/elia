@@ -185,6 +185,24 @@ defmodule Elia.Agent do
   end
 
   @doc """
+  Adds a host to the entries this chat names of its own (NET-33, NET-36) as one
+  operation: the session reads the setting it holds and writes it back, so a host
+  another answer adds at the same time is not lost to it (NET-40). `{:ok,
+  setting}` is the setting the chat holds afterwards; a host that is not one of
+  NET-7's forms is `{:error, message}` and changes nothing, and a chat with no
+  running session is `{:error, :not_running}`, as `network_setting/1` reads
+  nothing for it.
+  """
+  @spec add_network_host(binary(), term()) :: {:ok, map()} | {:error, binary() | :not_running}
+  def add_network_host(id, host) do
+    if live?(id) do
+      GenServer.call(Session.via(id), {:add_network_host, to_string(host)})
+    else
+      {:error, :not_running}
+    end
+  end
+
+  @doc """
   Sets this chat's turn limits (SESS-31, LIMIT-2): any of `:max_steps` (a whole
   number of steps, LOOP-16), `:max_minutes` (a number of minutes, LOOP-20),
   `:max_tokens` (a whole number of tokens, LOOP-22, LIMIT-12) and

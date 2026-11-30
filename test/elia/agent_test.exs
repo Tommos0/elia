@@ -342,6 +342,61 @@ defmodule Elia.AgentTest do
     assert Agent.network(id) == %{mode: :allowlist, hosts: ["api.example.com"]}
   end
 
+  # NET-40, ASK-6: two host requests in one step are put to the user at once,
+  # and both answers land — neither host is lost to the other, which is what
+  # happens when each call reads the setting before the other one writes it.
+  test "two host requests answered for the chat at the same time both land", %{id: id} do
+    :ok = Agent.set_network(id, %{mode: :allowlist})
+    :ok = ask_for_two_hosts(id, "api.example.com", "cdn.example.com")
+
+    :ok = Agent.answer(id, "n1", "Allow for chat")
+    :ok = Agent.answer(id, "n2", "Allow for chat")
+    await_status(id, :idle)
+
+    setting = Agent.network_setting(id)
+    assert setting.mode == :allowlist
+    assert Enum.sort(setting.hosts) == ["api.example.com", "cdn.example.com"]
+  end
+
+  # NET-41: the same two answers for the project put both hosts in its list,
+  # which the two calls read and wrote as one operation.
+  test "two host requests answered for the project at the same time both land", %{id: id} do
+    project = Agent.snapshot(id).project
+    on_exit(fn -> Elia.Projects.set_allowlist(project, []) end)
+
+    :ok = Agent.set_network(id, %{mode: :allowlist})
+    :ok = ask_for_two_hosts(id, "api.example.com", "cdn.example.com")
+
+    :ok = Agent.answer(id, "n1", "Allow for project")
+    :ok = Agent.answer(id, "n2", "Allow for project")
+    await_status(id, :idle)
+
+    assert Enum.sort(Elia.Projects.allowlist(project)) == ["api.example.com", "cdn.example.com"]
+    assert Agent.network_setting(id) == %{mode: :allowlist, hosts: []}
+  end
+
+  # The one step that asks for two hosts; the step waits for both answers
+  # (ASK-6).
+  defp ask_for_two_hosts(id, first, second) do
+    FakeLLM.push(
+      FakeLLM.assistant([
+        FakeLLM.tool_call("n1", "request_network_host", %{
+          "host" => first,
+          "reason" => "a command could not reach it"
+        }),
+        FakeLLM.tool_call("n2", "request_network_host", %{
+          "host" => second,
+          "reason" => "a command could not reach it"
+        })
+      ])
+    )
+
+    FakeLLM.push(FakeLLM.assistant([Message.text("Fetched both.")]))
+    :ok = Agent.send_message(id, "fetch both")
+    await_status(id, :awaiting_input)
+    :ok
+  end
+
   # NET-36: the entries a chat's file names are the entries it names of its own,
   # written before the entries moved to the project or since: the chat loads them
   # as its own, reaches them beside its project's, and its project's list is

@@ -181,7 +181,12 @@ things that cost a round trip each:
 - A hand-written unified diff is easy to get wrong, and `patch` reports it
   badly: `malformed patch` is your line counts, `Hunk #N FAILED` is your
   context, and a multi-hunk patch stops at the first hunk it cannot place,
-  leaving the rest silently out. A hunk that reports success *with fuzz*
+  leaving the rest silently out. GNU patch 2.8 (Debian's) is stricter still: a
+  patch whose own syntax is wrong (`malformed patch`) or one that ends early
+  (`unexpected end of file in patch`) is rolled back **whole** — the hunks it
+  already reported as `Hunk #N succeeded` included — and it leaves a
+  `<file>.orig` beside the file, so the report says nothing about what landed:
+  read `git diff`. A hunk that reports success *with fuzz*
   (`Hunk #1 succeeded at 27 with fuzz 2`) has matched the wrong lines: it
   applied somewhere near them and dropped or duplicated one, so treat fuzz as a
   failure, re-read the block, and delete the `<file>.orig` it leaves behind. For a multi-line block, prefer an
