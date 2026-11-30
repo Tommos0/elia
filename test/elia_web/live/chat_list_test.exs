@@ -544,6 +544,38 @@ defmodule EliaWeb.ChatListTest do
     end)
   end
 
+  # EAPI-14, EAPI-17: a chat the operator started is marked in its row, beside
+  # the status indicator, so the user tells it apart from a chat they began — and
+  # nothing else is marked: not the chat the user began, and not the sub-task,
+  # whose task metadata names a parent and is no marker.
+  test "a chat's row marks the chat the operator started", %{conn: conn} do
+    with_empty_store(fn ->
+      [parent, started] = save_chats(2)
+      :ok = Store.save(started, [Message.user("where I left off")], task: Elia.Api.marker())
+
+      child = Agent.new_id()
+      on_exit(fn -> Store.delete(child) end)
+
+      :ok =
+        Store.save(child, [Message.user("the brief")],
+          task: %{parent_id: parent, started_at: DateTime.utc_now()}
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/c/#{parent}")
+
+      assert has_element?(
+               view,
+               "#chat-api-#{started}[data-api='started'][title='Started from the API']"
+             )
+
+      # UI-59: the status indicator is still there — the mark is beside it, not
+      # in its place.
+      assert has_element?(view, "#chat-status-#{started}")
+      refute has_element?(view, "#chat-api-#{parent}")
+      refute has_element?(view, "#chat-api-#{child}")
+    end)
+  end
+
   # N chats, oldest first, so the list's pages can be named (STORE-12 order).
   defp save_chats(n) do
     for _ <- 1..n do

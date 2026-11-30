@@ -762,6 +762,75 @@ defmodule Elia.EliaApiTest do
     assert Store.load_task(id) == nil
   end
 
+  ## EAPI-17
+
+  # EAPI-17, SUBTASK-33: a chat the operator started is an ordinary chat of the
+  # user's, so marking it done writes no task result — a result belongs to a chat
+  # whose metadata names the parent it reports to, and this one has no parent.
+  test "marking a chat the operator started done writes no task result" do
+    FakeLLM.push(reply("On it."))
+
+    assert {:ok, body} =
+             Tools.start_chat(%{"project" => "harness", "task" => "write the notes"}, %{})
+
+    %{"chat_id" => id} = Jason.decode!(body)
+    await_idle(id)
+
+    # EAPI-14: the session holds the marker and no `parent_id`, which is the
+    # state a task result must not be written into.
+    assert Agent.snapshot(id).task == Elia.Api.marker()
+
+    assert {:ok, message} = Tools.mark_chat_done(%{"chat_id" => id}, %{})
+    assert message =~ "marked done"
+    assert Store.load_done(id)
+
+    assert %{task: task} = Store.load_meta(id)
+    refute Map.has_key?(task, :result)
+    assert task == Elia.Api.marker()
+    # STORE-17: still no task of anything, so nothing nests it and nothing reads
+    # a result out of it.
+    assert Store.load_task(id) == nil
+  end
+
+  ## EAPI-18
+
+  # EAPI-18: the operator's own chat is no chat a tool is for — a caller that
+  # named it would be asking the operator to stop its own running turn or mark
+  # its own chat done — so it is refused, and nothing changes.
+  test "a tool that names the operator's own chat is refused" do
+    id = operator()
+
+    calls = [
+      {:send_to_chat, %{"chat_id" => id, "text" => "hello"}},
+      {:stop_chat, %{"chat_id" => id}},
+      {:mark_chat_done, %{"chat_id" => id, "done" => true}}
+    ]
+
+    # EAPI-4: the operator's chat is the one the settings name, and it is refused
+    # with the reason — before anything is started or saved for it, so no tool
+    # makes a chat and none is stopped or marked.
+    for {tool, input} <- calls do
+      assert {:error, message} = apply(Tools, tool, [input, %{}])
+      assert message =~ "operator's own chat"
+    end
+
+    refute Agent.live?(id)
+    refute Store.exists?(id)
+
+    # ...and the same refusal for the chat as it is once a turn has run and it
+    # is saved, which is the shape a tool would otherwise find: the refusal is
+    # the operator's chat and not a chat that isn't there.
+    :ok = Store.save(id, [Message.user("hi")], project: "harness")
+
+    for {tool, input} <- calls do
+      assert {:error, message} = apply(Tools, tool, [input, %{}])
+      assert message =~ "operator's own chat"
+    end
+
+    refute Agent.live?(id)
+    refute Store.load_done(id)
+  end
+
   ## The whole way through
 
   # EAPI-4, EAPI-7, EAPI-8: a caller's request makes the operator start a chat,

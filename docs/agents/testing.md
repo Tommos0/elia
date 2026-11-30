@@ -456,7 +456,11 @@ excluded`). Run that one yourself instead:
   preview whose port is taken fails as a `Node.js` `EPIPE` stack from the
   Playwright CLI with no picture, and its exit is 0 all the same — check for the
   `UI preview: N picture(s)` line, and rerun it with another
-  `ELIA_PREVIEW_PORT` rather than reading the stack as a broken page.
+  `ELIA_PREVIEW_PORT` rather than reading the stack as a broken page. Another
+  chat's preview holding 4010 (or a stale one) fails it earlier and louder
+  instead: the server does not start, so the run reports
+  `Running EliaWeb.Endpoint with Bandit ... port 4010 already in use` and
+  `(EXIT) :eaddrinuse`, writes nothing, and its exit is 0 too.
 - A suite run through the `shell` tool needs a longer timeout than the shell's
   default: `timeout_seconds` is 300s unless the call asks for more, and never more
   than 1800s (SHELL-10), while `mix precommit` compiles, formats and runs four

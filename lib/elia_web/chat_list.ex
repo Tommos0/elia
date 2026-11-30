@@ -13,6 +13,10 @@ defmodule EliaWeb.ChatList do
   header's active chats (UI-103, UI-104, ACTIVE-8). Its `on_mount/4` runs for every page of the live session (see
   `EliaWeb.Router`), which is what gives a page the drawer and its button
   without any wiring of its own.
+
+  A row marks the chats the operator started (EAPI-14, EAPI-17) beside their
+  status, the way it marks one whose terminal is running (UI-111) or one that
+  still has a worktree (WTREE-1).
   """
 
   use EliaWeb, :html
@@ -630,7 +634,10 @@ defmodule EliaWeb.ChatList do
         terminal: assigns.chat.id in Map.get(assigns.statuses, :terminals, []),
         # WTREE-1: whether the chat still has a worktree, read from what the
         # last scan found rather than from the filesystem (WTREE-4).
-        worktree: Elia.Worktrees.exists?(assigns.chat.id)
+        worktree: Elia.Worktrees.exists?(assigns.chat.id),
+        # EAPI-14, EAPI-17: whether the operator started this chat, so its row
+        # says so — the one thing that tells it from a chat the user began.
+        api: api_started?(assigns.chat)
       )
 
     ~H"""
@@ -652,6 +659,7 @@ defmodule EliaWeb.ChatList do
         status={@status}
         terminal={@terminal}
         worktree={@worktree}
+        api={@api}
         active={@active}
         now={@now}
         scope={@scope}
@@ -665,6 +673,7 @@ defmodule EliaWeb.ChatList do
   attr :status, :atom, required: true
   attr :terminal, :boolean, required: true
   attr :worktree, :boolean, required: true
+  attr :api, :boolean, required: true
   attr :active, :boolean, required: true
   attr :now, :any, required: true
   attr :scope, :string, default: ""
@@ -695,6 +704,9 @@ defmodule EliaWeb.ChatList do
         <%!-- WTREE-1: the mark a chat that still has a worktree gets, beside the
         status. --%>
         <ChatStatus.worktree_mark :if={@worktree} id={"#{@scope}chat-worktree-#{@chat.id}"} />
+        <%!-- EAPI-14, EAPI-17: the mark a chat the operator started gets, so
+        the user tells it from a chat they began. --%>
+        <ChatStatus.api_mark :if={@api} id={"#{@scope}chat-api-#{@chat.id}"} />
         <span class="block min-w-0 flex-1 truncate">{@chat.title}</span>
       </span>
       <time
@@ -735,6 +747,17 @@ defmodule EliaWeb.ChatList do
   defp filter_button_class(false),
     do:
       "grid size-7 place-items-center rounded-none border border-base-300 text-base-content/40 transition hover:border-base-content/25 hover:text-base-content"
+
+  # EAPI-14, EAPI-17: whether the operator started the chat — its saved task
+  # metadata is the marker of EAPI-14, and it carries no `parent_id`, which is
+  # what tells it from a sub-task's (STORE-17). The marker is read by the one
+  # function that knows its shape, so the list holds no copy of it.
+  defp api_started?(chat) do
+    case Elia.Store.load_meta(chat.id) do
+      %{task: task} -> Elia.Api.marked?(task)
+      _ -> false
+    end
+  end
 
   # UI-113: what the dropdown's trigger says the chats behind it are and how
   # many of them the list holds.

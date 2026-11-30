@@ -2025,10 +2025,10 @@ defmodule Elia.Agent.Session do
   # with this chat's own metadata, by the one session that owns the chat. A
   # waiting `await_task` returns it (SUBTASK-27). A chat whose result is already
   # saved keeps it (SUBTASK-13), and a chat that isn't a sub-task's is left
-  # alone.
-  defp end_task(%{task_meta: nil} = state), do: state
-
-  defp end_task(state) do
+  # alone: a result belongs to a chat that has the `parent_id` a sub-task's
+  # metadata carries (STORE-17), so a chat the operator started — whose metadata
+  # is the marker of EAPI-14 and no parent (EAPI-17) — gets none.
+  defp end_task(%{task_meta: %{parent_id: parent}} = state) when is_binary(parent) do
     if Map.has_key?(state.task_meta, :result) do
       state
     else
@@ -2040,6 +2040,8 @@ defmodule Elia.Agent.Session do
       save(%{state | task_meta: Map.put(state.task_meta, :result, result)})
     end
   end
+
+  defp end_task(state), do: state
 
   # SUBTASK-9: the child's last assistant message — its report of what it did,
   # which is the summary of the result — or nil when it said nothing.

@@ -18,7 +18,9 @@ defmodule Elia.Api.Tools do
 
   Nothing this module answers with is a change of its own: every operation is
   the one its own spec defines (SESS, APPR, ASK, DONE, STOP) and a refusal
-  changes nothing.
+  changes nothing. A tool that names the operator's own chat is refused rather
+  than obeyed (EAPI-18): a caller that reached it would be asking the operator to
+  stop its own running turn or mark its own chat done.
   """
 
   @behaviour Elia.Skill
@@ -493,6 +495,7 @@ defmodule Elia.Api.Tools do
     message = text(input["text"])
 
     with :ok <- check_present(message, "text"),
+         :ok <- not_operator(id),
          :ok <- exists(id) do
       # SESS-3: the message is sent to the chat's session, which is started for it
       # when it isn't running — the same way the user's own message reaches a chat
@@ -522,7 +525,8 @@ defmodule Elia.Api.Tools do
   def stop_chat(input, _ctx) do
     id = input["chat_id"]
 
-    with :ok <- exists(id) do
+    with :ok <- not_operator(id),
+         :ok <- exists(id) do
       # SESS-8: a turn is stopped through the session running it. A chat with no
       # session, and one that is idle, has nothing running to stop.
       if Agent.live?(id) and Agent.snapshot(id).status != :idle do
@@ -543,7 +547,8 @@ defmodule Elia.Api.Tools do
     id = input["chat_id"]
     done = if is_boolean(input["done"]), do: input["done"], else: true
 
-    with :ok <- exists(id) do
+    with :ok <- not_operator(id),
+         :ok <- exists(id) do
       case Agent.set_done(id, done) do
         {:ok, true} -> {:ok, "Chat #{id} is marked done. It can still be continued."}
         {:ok, false} -> {:ok, "Chat #{id} is open again."}
@@ -552,6 +557,20 @@ defmodule Elia.Api.Tools do
   end
 
   ## Checks
+
+  # EAPI-18: the operator's own chat is not one a tool is for — a caller that
+  # named it would be asking the operator to stop its own running turn or mark
+  # its own chat done, which is the caller's mistake rather than an operation.
+  # Refused before anything is read or started for it, so nothing changes.
+  defp not_operator(id) do
+    if Elia.Api.operator_chat?(id) do
+      {:error,
+       "Chat #{id} is the operator's own chat, the one these tools belong to, so it was " <>
+         "not changed; name the chat the work is in."}
+    else
+      :ok
+    end
+  end
 
   defp chat_id?(id), do: is_binary(id) and Store.valid_id?(id) and id != ""
 

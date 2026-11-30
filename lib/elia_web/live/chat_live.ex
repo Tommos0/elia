@@ -108,8 +108,11 @@ defmodule EliaWeb.ChatLive do
         done: snapshot.done,
         # UI-57: the message of this chat's pause, when its turn is paused.
         pause: snapshot.pause,
-        # UI-48: this chat's own task metadata, when it is a task chat.
-        task: snapshot.task,
+        # UI-48, EAPI-17: this chat's own task metadata, when it is a task
+        # chat's. A chat the operator started carries the marker of EAPI-14 in
+        # the same key and is no task (it has no parent), which is why the
+        # header is only drawn for a chat that is one.
+        task: task(snapshot.task),
         parent_title: parent_title(snapshot.task),
         chats_open: false,
         # UI-97: the composer toolbar's chat menu, shut until it is asked for.
@@ -2855,6 +2858,17 @@ defmodule EliaWeb.ChatLive do
   end
 
   ## Task header (UI-48)
+
+  # UI-48, EAPI-14, EAPI-17: the task metadata the header is about — a
+  # sub-task's, which is the one that names the chat that started it. A chat the
+  # operator started carries the marker of EAPI-14 in the same key (STORE-16)
+  # and no `parent_id`: it is an ordinary chat of the user's, so it has no
+  # header, and rendering one for it read a key it does not have.
+  defp task(%{parent_id: _} = task_meta) do
+    if Elia.Api.marked?(task_meta), do: nil, else: task_meta
+  end
+
+  defp task(_task_meta), do: nil
 
   defp parent_title(%{parent_id: parent_id}), do: Elia.Store.chat_title(parent_id)
 

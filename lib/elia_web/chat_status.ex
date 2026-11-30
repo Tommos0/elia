@@ -15,7 +15,9 @@ defmodule EliaWeb.ChatStatus do
   is the same answer for a caller that holds the markers a page keeps, which is
   what the row and the header use. `terminal_mark/1` is the separate mark a chat
   whose terminal is running shows beside it (UI-111): a terminal is a fact about
-  the chat, not a status it has.
+  the chat, not a status it has. `api_mark/1` is the same kind of mark for a chat
+  the operator started (EAPI-17), and `worktree_mark/1` for one that still has a
+  worktree (WTREE-1).
   """
   use EliaWeb, :html
 
@@ -103,6 +105,27 @@ defmodule EliaWeb.ChatStatus do
       class="inline-flex shrink-0 items-center text-base-content/50"
     >
       <.icon name="hero-command-line" class="size-3.5" />
+    </span>
+    """
+  end
+
+  @doc """
+  EAPI-14, EAPI-17: the small mark a chat's row draws beside its status indicator
+  when the operator started that chat — the icon, and the words on hover — so the
+  user tells it apart from a chat they began. It never stands in for the
+  indicator itself, which still says what the chat is doing (UI-59).
+  """
+  attr :id, :string, required: true
+
+  def api_mark(assigns) do
+    ~H"""
+    <span
+      id={@id}
+      data-api="started"
+      title="Started from the API"
+      class="inline-flex shrink-0 items-center text-base-content/50"
+    >
+      <.icon name="hero-signal" class="size-3.5" />
     </span>
     """
   end

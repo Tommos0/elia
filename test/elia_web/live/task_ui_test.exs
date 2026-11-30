@@ -701,6 +701,29 @@ defmodule EliaWeb.TaskUITest do
     refute has_element?(view, "#chat-status-#{child}[data-status='paused']")
   end
 
+  # EAPI-17, UI-48: a chat the operator started is an ordinary chat of the
+  # user's, so its page opens — and no task header is drawn for it, since the
+  # header is about the `parent_id` a sub-task's metadata carries and this chat
+  # has none. The session is the one `start_chat` hands the marker to, which is
+  # what the page's snapshot holds until a save writes the chat's metadata whole.
+  test "a chat the operator started opens as an ordinary chat", %{conn: conn} do
+    id = Agent.new_id()
+    on_exit(fn -> Store.delete(id) end)
+
+    :ok = Store.save(id, [], task: Elia.Api.marker())
+    {:ok, _pid} = Agent.ensure_started(id, task: Elia.Api.marker())
+    assert Agent.snapshot(id).task == Elia.Api.marker()
+
+    {:ok, view, _html} = live(conn, ~p"/c/#{id}")
+
+    refute has_element?(view, "#task-header")
+    refute has_element?(view, "#task-parent-link")
+    # The page is the chat's own page, not an error: its transcript and its own
+    # row in the list are there.
+    assert has_element?(view, "#transcript")
+    assert has_element?(view, "#chat-link-#{id}")
+  end
+
   # Scripts the model to call a tool that needs no approval `times` times, so
   # only the step limit ends (or pauses) the turn.
   defp push_repeating_tool_call(times) do

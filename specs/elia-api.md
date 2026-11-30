@@ -58,6 +58,12 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   folder is not edited under it.~~ Removed: whether a chat works in a worktree is
   the project's own rule (DEPLOY-28), and the interface only names the project
   the chat belongs to.
+- **EAPI-17** A chat the operator made is an ordinary chat of the user's and not
+  a sub-task: its page opens, the chat list marks it so the user tells it apart
+  from a chat they began (EAPI-14), and marking it done writes no task result
+  (UI-48).
+- **EAPI-18** A tool that names the operator's own chat is refused and changes
+  nothing (EAPI-11, EAPI-13).
 
 ## Terms
 
@@ -121,8 +127,9 @@ added by reading one.
   (EAPI-6) rather than waiting behind it. The operator's chat is saved by its own
   session on its first turn, as any chat of the app is; until then the settings
   page's link to it opens an empty chat.
-- `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14),
-  a `Elia.Skill` the session is started with, and no other.
+- `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14,
+  EAPI-18), a `Elia.Skill` the session is started with, and no other. A tool that
+  names the operator's own chat answers with a refusal and changes nothing.
 - `lib/elia/api.ex` — the marker of EAPI-14 and the toolset of EAPI-5 in one
   place, with EAPI-4's answer to "is this chat the operator's?" read from the
   settings and nothing else, so asking starts no session and writes nothing.
@@ -137,17 +144,34 @@ added by reading one.
   (EAPI-1)
 - `lib/elia_web/live/settings_live.ex` — the token and the limit on the settings
   page, where the user reads and sets them (EAPI-2, EAPI-3; CONF-25)
+- `lib/elia_web/live/chat_live.ex` — a chat the operator started opens as the
+  ordinary chat it is: the task header is drawn for a sub-task's metadata only,
+  so opening that page is no `KeyError` (EAPI-17, UI-48).
+- `lib/elia_web/chat_list.ex` and `lib/elia_web/chat_status.ex` — the mark a chat
+  the operator started shows beside its status in the chat list, read from the
+  marker of EAPI-14 and drawn the way the list marks a running terminal and a
+  live worktree (EAPI-17). `Elia.Store` is read as it is: the marker is in the
+  task metadata the chat already has, and the list reads it with
+  `Elia.Api.marked?/1`, so no stored shape changes.
 
 ## Tests
 
-- `test/elia/elia_api_test.exs` — the route and the toolset (EAPI-1 to EAPI-14):
+- `test/elia/elia_api_test.exs` — the route and the toolset (EAPI-1 to EAPI-14,
+  EAPI-17, EAPI-18):
   a reply answered as text, a later request continuing the same session, the
   token and the empty and oversized body refusals, the busy refusal, the toolset
   that reaches nothing on the machine — for the operator's chat however its
   session was started, and the ordinary tools for every other chat — a tool call
   that needs approval answered without one, the tools that start, list, read,
   answer, message, stop and mark done a chat, an open call of each of the two
-  kinds reported and then answered, and the marker of a chat the operator made.
+  kinds reported and then answered, the marker of a chat the operator made, that
+  marking such a chat done writes no task result (EAPI-17), and the refusal of
+  each tool that names the operator's own chat (EAPI-18).
+- `test/elia_web/live/task_ui_test.exs` — the chat page of a chat the operator
+  started: it opens, and no task header is drawn for it (EAPI-17).
+- `test/elia_web/live/chat_list_test.exs` — the chat list's mark of a chat the
+  operator started, and the absence of it on a chat the user began and on a
+  sub-task (EAPI-17).
 - `test/elia_web/live/settings_live_test.exs` — the token and the limit shown on
   the settings page and saved from it (EAPI-2, EAPI-3).
 - `test/elia_web/browser/settings_sections_test.exs` — the Elia API section
