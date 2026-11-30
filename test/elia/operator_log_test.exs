@@ -16,6 +16,12 @@ defmodule Elia.OperatorLogTest do
     :erlang.binary_to_term(File.read!(OperatorLog.path()))
   end
 
+  # OPLOG-7: a start that reads the file back — what a restart and a deploy do.
+  defp restart_log do
+    :ok = Supervisor.terminate_child(Elia.Supervisor, OperatorLog)
+    {:ok, _pid} = Supervisor.restart_child(Elia.Supervisor, OperatorLog)
+  end
+
   # OPLOG-2, OPLOG-3
   test "an entry is written for a request and its answer filled in when the turn ends" do
     OperatorLog.subscribe()
@@ -127,6 +133,26 @@ defmodule Elia.OperatorLogTest do
     refute Map.has_key?(entry, :reply)
   end
 
+  # OPLOG-7, OPLOG-14
+  test "an entry read back without an answer is a running entry again" do
+    File.write!(
+      OperatorLog.path(),
+      :erlang.term_to_binary([
+        %{at: DateTime.utc_now(), text: "was running at shutdown", source: :api},
+        %{at: DateTime.utc_now(), text: "was answered", source: :api, status: 200, reply: "yes"}
+      ])
+    )
+
+    restart_log()
+
+    assert [running, answered] = OperatorLog.list()
+    assert running.text == "was running at shutdown"
+    assert running.status == nil
+    assert running.reply == nil
+    assert answered.status == 200
+    assert answered.reply == "yes"
+  end
+
   # OPLOG-8
   test "a log file that is missing, unreadable or of another shape reads as empty" do
     path = OperatorLog.path()
@@ -143,6 +169,44 @@ defmodule Elia.OperatorLogTest do
 
     File.write!(path, :erlang.term_to_binary(%{entries: []}))
     assert OperatorLog.load() == []
+
+    # Nor is an entry whose answer is of another kind: the page would raise on
+    # it, so the file reads as empty instead.
+    for entry <- [
+          %{
+            at: DateTime.utc_now(),
+            text: "a status that is not a number",
+            source: :api,
+            status: "200"
+          },
+          %{
+            at: DateTime.utc_now(),
+            text: "a reply that is not words",
+            source: :api,
+            status: 200,
+            reply: 5
+          },
+          %{at: DateTime.utc_now(), text: "a source nothing writes", source: "somewhere"}
+        ] do
+      File.write!(path, :erlang.term_to_binary([entry]))
+      assert OperatorLog.load() == []
+    end
+  end
+
+  # OPLOG-8: a log that is not running is nothing to record into, and no read of
+  # it raises — the request an entry belongs to is never failed by the log.
+  test "a log that is not running is nothing to record into" do
+    :ok = Supervisor.terminate_child(Elia.Supervisor, OperatorLog)
+
+    on_exit(fn ->
+      # The supervisor owns it: put it back whether or not the assertions held.
+      if Process.whereis(OperatorLog) == nil,
+        do: Supervisor.restart_child(Elia.Supervisor, OperatorLog)
+    end)
+
+    assert OperatorLog.record("while the log is down", :api) == nil
+    assert OperatorLog.list() == []
+    assert OperatorLog.clear() == :ok
   end
 
   # OPLOG-8: writing where nothing can be written costs the file and nothing
@@ -150,11 +214,16 @@ defmodule Elia.OperatorLogTest do
   test "a write that cannot be made is dropped rather than raised" do
     dir = Path.dirname(OperatorLog.path())
     File.mkdir_p!(dir)
+
+    on_exit(fn -> File.chmod(dir, 0o700) end)
+
+    # A directory nothing may write in. As root the mode is not enforced and the
+    # write simply succeeds — the log is no worse for it either way.
     File.chmod!(dir, 0o500)
+    id = OperatorLog.record("a request", :api)
+    File.chmod!(dir, 0o700)
 
-    on_exit(fn -> File.chmod!(dir, 0o700) end)
-
-    assert is_integer(OperatorLog.record("a request", :api))
+    assert is_integer(id)
     assert [%{text: "a request"}] = OperatorLog.list()
   end
 

@@ -139,13 +139,18 @@ is saved.
 
 ## Implementation
 
-- `lib/elia_web/controllers/elia_api_controller.ex` — the route and the session
-  behind it (EAPI-1 to EAPI-4, EAPI-6). Its wait for the reply has a ceiling of
-  two minutes: a turn still running when it is reached answers `504` with words
-  saying so, and the turn goes on, so the next request finds the operator busy
-  (EAPI-6) rather than waiting behind it. The operator's chat is saved by its own
-  session on its first turn, as any chat of the app is; until then the settings
-  page's link to it opens an empty chat.
+- `lib/elia_web/controllers/elia_api_controller.ex` — the route of EAPI-1 to
+  EAPI-3: the token, the body up to the limit and the refusals, answered as
+  plain text. The turn itself is not here.
+- `lib/elia/api/operator.ex` — the session behind the route (EAPI-4, EAPI-6):
+  the request as a message in the operator's chat, the tools it may reach, and
+  its wait for the reply. That wait has a ceiling of two minutes: a turn still
+  running when it is reached answers `504` with words saying so, and the turn
+  goes on, so the next request finds the operator busy (EAPI-6) rather than
+  waiting behind it. The `/operator` page's own text input comes through the
+  same turn (OPLOG-10), so both doors are one behaviour. The operator's chat is
+  saved by its own session on its first turn, as any chat of the app is; until
+  then the settings page's link to it opens an empty chat.
 - `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14,
   EAPI-18), a `Elia.Skill` the session is started with, and no other. A tool that
   acts on a chat answers with a refusal for the operator's own chat and changes

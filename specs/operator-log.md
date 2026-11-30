@@ -24,11 +24,15 @@ chat-management tools and nothing else (EAPI-5).
   and the answer it got: the status answered and the words answered.
 - **OPLOG-3** An entry is written when the request arrives, before its turn
   ends, and its answer is filled in when the turn ends, so a request whose turn
-  is still running shows in the log as one still running.
-- **OPLOG-4** Every request the route handles writes an entry, a refusal (401,
-  409, 422, 503, 504) included, with the status and the words it was answered
-  with; what a request carried in its `x-elia-token` header is never written
-  into the log, and a request refused before its body was read carries no text.
+  is still running shows in the log as one still running. A request the app
+  answered before its turn ended — the `504` of a turn that outlasts the wait
+  (EAPI-1, EAPI-7) — keeps that answer, and the reply the turn later gives stays
+  in the operator's own chat, which is where the rest of it is read.
+- **OPLOG-4** Every request the route handles writes an entry, a refusal (400,
+  401, 409, 422, 503, 504) included, with the status and the words it was
+  answered with; what a request carried in its `x-elia-token` header is never
+  written into the log, and a request refused before its body was read carries
+  no text.
 - **OPLOG-5** An entry written and an answer filled in reach every open
   `/operator` page as they happen, without a reload.
 - **OPLOG-6** The log keeps at most 200 entries, newest first; an entry past
@@ -37,7 +41,9 @@ chat-management tools and nothing else (EAPI-5).
   each answer filled in reaches the file as it happens, and the entries are read
   back when the app starts.
 - **OPLOG-8** A log file that is missing, unreadable or not of the stored shape
-  reads as an empty log, and neither a read nor a write of it raises.
+  reads as an empty log, and neither a read nor a write of it raises; nor does a
+  log the app cannot reach at all — its process not running, or one that takes
+  longer than a call waits — fail the request whose entry it was to be.
 - **OPLOG-9** A "Clear" button empties the log, in memory and on disk, and
   every open `/operator` page reflects it.
 - **OPLOG-10** The page has a text input and a Send control: the text given is
@@ -50,6 +56,9 @@ chat-management tools and nothing else (EAPI-5).
 - **OPLOG-12** A command given from the page needs no token of its own: it is
   Elia's own UI, not a caller (OPLOG-4).
 - **OPLOG-13** The Elia API section of the settings page links to `/operator`.
+- **OPLOG-14** An entry an app restart read back without an answer keeps showing
+  as one still running, and `/operator` renders it as it renders any other
+  entry.
 
 ## Out of scope
 
@@ -65,8 +74,11 @@ chat-management tools and nothing else (EAPI-5).
 
 The log is one file, `.elia/operator_log.term`, holding a list of entry maps,
 newest first: each with `at` (a `DateTime`, UTC), `text` (a string), `source`
-(`"api"` or `"page"`), `status` (a whole number, absent while the turn is still
-running) and `reply` (a string, written with the status). It is an Erlang term
+(the atom `:api` or `:page`), `status` (a whole number, absent while the turn is
+still running) and `reply` (a string, written with the status). An entry read
+back without `status` and `reply` — a request whose turn was still running when
+the app stopped — carries them as absent again, which the page shows as one
+still running rather than raising on (OPLOG-3, OPLOG-14). It is an Erlang term
 rather than JSON, like the saved chats (STORE-1), and a write renames a new file
 into place as a save does, so a log is never left half written (STORE-2).
 
@@ -101,11 +113,12 @@ so the file is never committed, and a jailed command sees no part of it.
 ## Tests
 
 - `test/elia/operator_log_test.exs` — the entries, the answer of a turn, the
-  cap, the file written and read back, a file that is not of the shape, and
-  clearing (OPLOG-2 to OPLOG-9).
+  cap, the file written and read back, one read back without an answer, a file
+  that is not of the shape, a write that cannot be made, and clearing (OPLOG-2
+  to OPLOG-9, OPLOG-14).
 - `test/elia/elia_api_test.exs` — a request that writes an entry for each of the
-  refusals and for a turn's answer, and no token in any entry (OPLOG-3,
-  OPLOG-4).
+  refusals and for a turn's answer, no token in any entry, and the answer of a
+  request whose turn outlasts the wait (OPLOG-3, OPLOG-4).
 - `test/elia_web/live/operator_live_test.exs` — the page, its count, an entry
   written and answered live, clearing it, and the text input sending a command
   (OPLOG-1, OPLOG-5, OPLOG-9 to OPLOG-12).

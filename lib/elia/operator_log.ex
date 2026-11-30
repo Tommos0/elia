@@ -49,10 +49,7 @@ defmodule Elia.OperatorLog do
   """
   @spec record(binary(), :api | :page) :: integer() | nil
   def record(text, source) when is_binary(text) and source in @sources do
-    case Process.whereis(__MODULE__) do
-      nil -> nil
-      pid -> GenServer.call(pid, {:record, text, source})
-    end
+    call({:record, text, source}, nil)
   end
 
   @doc """
@@ -72,6 +69,24 @@ defmodule Elia.OperatorLog do
     :ok
   end
 
+  # OPLOG-8: the request an entry belongs to is never failed by the log. A log
+  # process that is not running, one that is mid-restart, and one that takes
+  # longer than a call waits are all nothing to record into, which is an answer
+  # of `nothing` rather than an exit out of the caller.
+  defp call(message, nothing) do
+    case Process.whereis(__MODULE__) do
+      nil ->
+        nothing
+
+      pid ->
+        try do
+          GenServer.call(pid, message)
+        catch
+          :exit, _reason -> nothing
+        end
+    end
+  end
+
   @doc """
   OPLOG-4: a request refused before any turn ran — an entry of its own, with no
   text, since none of the body was read, and the status and words it was refused
@@ -82,13 +97,13 @@ defmodule Elia.OperatorLog do
     answer(record("", source), status, reply)
   end
 
-  @doc "OPLOG-1: the entries, newest first."
+  @doc "OPLOG-1: the entries, newest first — `[]` where the log is not running (OPLOG-8)."
   @spec list() :: [map()]
-  def list, do: GenServer.call(__MODULE__, :list)
+  def list, do: call(:list, [])
 
   @doc "OPLOG-9: empties the log, in memory and on disk, and tells every page."
   @spec clear() :: :ok
-  def clear, do: GenServer.call(__MODULE__, :clear)
+  def clear, do: call(:clear, :ok)
 
   @doc "OPLOG-5: subscribes the caller to every entry written and answered."
   @spec subscribe() :: :ok | {:error, term()}
@@ -114,7 +129,14 @@ defmodule Elia.OperatorLog do
     entries =
       load()
       |> Enum.with_index(1)
-      |> Enum.map(fn {entry, id} -> Map.put(entry, :id, id) end)
+      # OPLOG-3: an entry read back without an answer — a request whose turn was
+      # still running when the app last stopped — carries the answer keys again,
+      # empty, so a page can render it as one still running.
+      |> Enum.map(fn {entry, id} ->
+        %{status: nil, reply: nil}
+        |> Map.merge(entry)
+        |> Map.put(:id, id)
+      end)
 
     {:ok, %{entries: entries, next: length(entries) + 1}}
   end
@@ -224,9 +246,15 @@ defmodule Elia.OperatorLog do
     _kind, _reason -> :error
   end
 
-  defp entry?(%{at: %DateTime{}, text: text, source: source})
+  # OPLOG-8: the stored shape, answer keys included — an entry whose status or
+  # reply is of another kind would raise on the page, so the whole file reads as
+  # empty instead (the keys are absent while a request's turn still runs).
+  defp entry?(%{at: %DateTime{}, text: text, source: source} = entry)
        when is_binary(text) and source in @sources,
-       do: true
+       do: status?(Map.get(entry, :status)) and reply?(Map.get(entry, :reply))
 
   defp entry?(_other), do: false
+
+  defp status?(status), do: is_nil(status) or (is_integer(status) and status > 0)
+  defp reply?(reply), do: is_nil(reply) or is_binary(reply)
 end

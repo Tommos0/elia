@@ -54,9 +54,9 @@ defmodule EliaWeb.OperatorLiveTest do
      }}
   end
 
+  # The status of a chat is only sent to the processes subscribed when it
+  # happens, so a test that waits for one subscribes before it starts the work.
   defp await_status(id, status) do
-    Agent.subscribe(id)
-
     receive do
       {:agent, ^id, {:status, ^status}} -> :ok
     after
@@ -136,6 +136,32 @@ defmodule EliaWeb.OperatorLiveTest do
     {:ok, view, _html} = live(conn, ~p"/operator")
 
     assert has_element?(view, "#operator-entries li", "still going")
+    assert has_element?(view, "#operator-entries li", "running")
+  end
+
+  # OPLOG-14: an entry an app restart read back without an answer renders as a
+  # running one instead of taking the page down with it.
+  test "an entry read back without an answer is shown as running", %{conn: conn} do
+    File.write!(
+      OperatorLog.path(),
+      :erlang.term_to_binary([
+        %{at: DateTime.utc_now(), text: "was running at shutdown", source: :api}
+      ])
+    )
+
+    :ok = Supervisor.terminate_child(Elia.Supervisor, OperatorLog)
+
+    on_exit(fn ->
+      if Process.whereis(OperatorLog) == nil,
+        do: Supervisor.restart_child(Elia.Supervisor, OperatorLog)
+    end)
+
+    {:ok, _pid} = Supervisor.restart_child(Elia.Supervisor, OperatorLog)
+
+    {:ok, view, _html} = live(conn, ~p"/operator")
+
+    assert has_element?(view, "#operator-count", "1 entry")
+    assert has_element?(view, "#operator-entries li", "was running at shutdown")
     assert has_element?(view, "#operator-entries li", "running")
   end
 
@@ -220,6 +246,7 @@ defmodule EliaWeb.OperatorLiveTest do
 
   test "a text given while the operator is working is refused as a request is", %{conn: conn} do
     id = operator()
+    Agent.subscribe(id)
 
     FakeLLM.push(fn _request, _on_event ->
       Process.sleep(700)
