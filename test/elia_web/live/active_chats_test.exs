@@ -422,6 +422,30 @@ defmodule EliaWeb.ActiveChatsTest do
     end)
   end
 
+  # ACTIVE-14, ISOL-41: a row whose chat is unjailed shows the unjailed mark,
+  # and one whose chat is jailed shows nothing; the mark follows the setting's
+  # announcement while the menu is open.
+  test "a row marks a chat whose jail is off", %{conn: conn} do
+    with_empty_store(fn ->
+      unjailed = save_chat("Not jailed", jail: false)
+      jailed = save_chat("Jailed")
+
+      {:ok, view, _html} = live(conn, ~p"/sessions")
+      view |> element("#active-chats-toggle") |> render_click()
+
+      assert has_element?(view, "#active-chats-jail-#{unjailed}[data-jail='off']")
+      refute has_element?(view, "#active-chats-jail-#{jailed}")
+
+      # ISOL-41: the session saves the setting before it announces it, and the
+      # row reads the store again.
+      :ok = Store.save(unjailed, [], title: "Not jailed", jail: true)
+      announce_jail(unjailed, true)
+
+      assert has_element?(view, "#active-chat-#{unjailed}")
+      refute has_element?(view, "#active-chats-jail-#{unjailed}")
+    end)
+  end
+
   # ── helpers ────────────────────────────────────────────────────────────────
 
   # A store of its own, so nothing else in the suite is listed with these chats.
@@ -441,6 +465,12 @@ defmodule EliaWeb.ActiveChatsTest do
       File.rm_rf!(root)
       Elia.Settings.delete(:default_project)
     end
+  end
+
+  # ISOL-41: a chat's jail setting changed, as the session announces it on the
+  # agent activity topic after it saves the setting.
+  defp announce_jail(id, on?) do
+    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
   end
 
   defp save_chat(title, opts \\ []) do

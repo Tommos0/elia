@@ -174,6 +174,10 @@ defmodule EliaWeb.ProjectLive do
      assign(socket, terminals: ChatStatus.put_terminal(socket.assigns.terminals, id, running?))}
   end
 
+  # ISOL-41, UI-115: a chat's jail was turned off or on, so the rows that draw
+  # it show the mark or drop it; the rows read the setting themselves.
+  def handle_info({:chat_jail, _id, _on?}, socket), do: {:noreply, refresh(socket)}
+
   def handle_info(:tick, socket), do: {:noreply, assign(socket, now: DateTime.utc_now())}
 
   # PROJ-63: the project's entries as the field shows them — the path as it was
@@ -239,6 +243,8 @@ defmodule EliaWeb.ProjectLive do
       now: DateTime.utc_now(),
       # PROJ-59, TERM-41: the chats whose terminal is running.
       terminals: Elia.Terminal.running_ids(),
+      # PROJ-64, ISOL-41: the chats whose jail is off, read with the page.
+      jails: for(chat <- chats, Elia.Store.load_jail(chat.id) == false, do: chat.id),
       marks: %{
         awaiting: Agent.awaiting_approval(),
         input: Agent.awaiting_input(),
@@ -452,6 +458,11 @@ defmodule EliaWeb.ProjectLive do
                   <ChatStatus.terminal_mark
                     :if={chat.id in @terminals}
                     id={"project-chat-terminal-#{chat.id}"}
+                  />
+                  <%!-- ISOL-41, UI-115: the mark a chat whose jail is off gets. --%>
+                  <ChatStatus.jail_mark
+                    :if={chat.id in @jails}
+                    id={"project-chat-jail-#{chat.id}"}
                   />
                   <span class="min-w-0 flex-1 truncate">{chat.title}</span>
                   <time

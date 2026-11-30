@@ -57,6 +57,10 @@ defmodule EliaWeb.DashboardLive do
   # and a terminal starts or ends far less often than a turn changes status.
   def handle_info({:chat_terminal, _id, _running?}, socket), do: {:noreply, refresh(socket)}
 
+  # ISOL-41, UI-115: a chat's jail was turned off or on, so the rows that draw
+  # it show the mark or drop it; the rows read the setting themselves.
+  def handle_info({:chat_jail, _id, _on?}, socket), do: {:noreply, refresh(socket)}
+
   def handle_info(:stats, socket), do: {:noreply, update_stats(socket, sample())}
 
   # DASH-11: where the trunk stands against the branch the server runs
@@ -105,6 +109,7 @@ defmodule EliaWeb.DashboardLive do
       resume_status: resume && status_of(resume, awaiting, paused, running),
       resume_project: resume && Map.get(names, resume.project_id, "Elia"),
       resume_terminal: resume && resume.id in terminals,
+      resume_jail: resume && Store.load_jail(resume.id) == false,
       recent:
         Enum.map(Enum.take(chats, @recent), &row(&1, names, awaiting, paused, running, terminals)),
       attention: attention,
@@ -146,7 +151,9 @@ defmodule EliaWeb.DashboardLive do
       reason_key: reason_key,
       reason: reason,
       # DASH-15, TERM-41: whether its terminal is running.
-      terminal: chat.id in terminals
+      terminal: chat.id in terminals,
+      # ISOL-41, UI-115: whether its jail is off (STORE-26).
+      jail: Store.load_jail(chat.id) == false
     }
   end
 
@@ -157,7 +164,9 @@ defmodule EliaWeb.DashboardLive do
       chat: chat,
       project: Map.get(names, chat.project_id, "Elia"),
       status: status_of(chat, awaiting, paused, running),
-      terminal: chat.id in terminals
+      terminal: chat.id in terminals,
+      # ISOL-41, UI-115: whether its jail is off (STORE-26).
+      jail: Store.load_jail(chat.id) == false
     }
   end
 
@@ -235,6 +244,7 @@ defmodule EliaWeb.DashboardLive do
                 status={@resume_status}
                 project={@resume_project}
                 terminal={@resume_terminal}
+                jail={@resume_jail}
                 default_project={@default_project}
                 now={@now}
               />
@@ -270,6 +280,7 @@ defmodule EliaWeb.DashboardLive do
   attr :status, :string, default: nil
   attr :project, :string, default: nil
   attr :terminal, :boolean, default: false
+  attr :jail, :boolean, default: false
   attr :default_project, :map, required: true
   attr :now, :any, required: true
 
@@ -287,6 +298,8 @@ defmodule EliaWeb.DashboardLive do
         <ChatStatus.status_icon id="continue-status" status={@status} />
         <%!-- DASH-15: the mark a running terminal gets. --%>
         <ChatStatus.terminal_mark :if={@terminal} id="continue-terminal" />
+        <%!-- ISOL-41, UI-115: the mark a chat whose jail is off gets. --%>
+        <ChatStatus.jail_mark :if={@jail} id="continue-jail" />
         <span class="min-w-0 flex-1">
           <span id="continue-title" class="block truncate font-medium">{@resume.title}</span>
           <span class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-base-content/50">
@@ -344,6 +357,8 @@ defmodule EliaWeb.DashboardLive do
               :if={row.terminal}
               id={"attention-terminal-#{row.chat.id}"}
             />
+            <%!-- ISOL-41, UI-115: the mark a chat whose jail is off gets. --%>
+            <ChatStatus.jail_mark :if={row.jail} id={"attention-jail-#{row.chat.id}"} />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium">{row.chat.title}</span>
               <span class="block truncate text-xs text-base-content/60">
@@ -395,6 +410,8 @@ defmodule EliaWeb.DashboardLive do
           >
             <ChatStatus.status_icon id={"recent-status-#{row.chat.id}"} status={row.status} />
             <ChatStatus.terminal_mark :if={row.terminal} id={"recent-terminal-#{row.chat.id}"} />
+            <%!-- ISOL-41, UI-115: the mark a chat whose jail is off gets. --%>
+            <ChatStatus.jail_mark :if={row.jail} id={"recent-jail-#{row.chat.id}"} />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm">{row.chat.title}</span>
               <span class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-base-content/50">

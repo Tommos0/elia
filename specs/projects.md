@@ -324,6 +324,12 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
   none shows nothing. It is right on first render, from
   `Elia.Terminal.running_ids/0` (TERM-41), and follows the terminal's activity
   topic while the page is open, as the rows follow a status change (PROJ-52).
+- **PROJ-64** A row of the project's chats (PROJ-52) whose chat is unjailed
+  shows the unjailed mark (UI-115) beside its status indicator, under the page's
+  own ids (`#project-chat-jail-<id>`), and a row whose chat is jailed shows
+  nothing. It is right on first render, from `Elia.Store.load_jail/1` (ISOL-41),
+  and follows the setting's announcement on the agent activity topic (ISOL-41)
+  while the page is open, as the rows follow a status change (PROJ-52).
 - **PROJ-53** A row of the dashboard's projects card links to the project's own
   page (`#dash-project-open-<id>`, DASH-9), and the switcher's menu is the other
   way in: choosing a project there opens its own page (`#project-option-<id>`,
@@ -520,9 +526,10 @@ nothing is migrated and a project saved by an older Elia still reads.
   at a time, the projects root control, and what the flash says after a creation
   whose repository was not set up — PROJ-39 to PROJ-41, PROJ-55).
 - `test/elia_web/live/project_live_test.exs` (a project's own page: the project
-  it names, the chats it lists with their status and the terminal mark one of
-  them shows while its terminal runs, its paging, an id that names no project,
-  the New chat control (PROJ-51, PROJ-52, PROJ-59), the Files button
+  it names, the chats it lists with their status, the terminal mark one of them
+  shows while its terminal runs and the unjailed mark one of them shows while
+  its jail is off, its paging, an id that names no project,
+  the New chat control (PROJ-51, PROJ-52, PROJ-59, PROJ-64), the Files button
   (PROJ-48) and the Delete button (PROJ-54) on it, the project's allowlist field
   and its Save (PROJ-50), its jail-directories field with its Save and the
   line it refuses (PROJ-63), and one push button per remote of the project's

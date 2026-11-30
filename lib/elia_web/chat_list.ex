@@ -15,8 +15,8 @@ defmodule EliaWeb.ChatList do
   without any wiring of its own.
 
   A row marks the chats the operator started (EAPI-14, EAPI-17) beside their
-  status, the way it marks one whose terminal is running (UI-111) or one that
-  still has a worktree (WTREE-1).
+  status, the way it marks one whose terminal is running (UI-111), one that
+  still has a worktree (WTREE-1) or one whose jail is off (ISOL-41, UI-115).
   """
 
   use EliaWeb, :html
@@ -87,6 +87,10 @@ defmodule EliaWeb.ChatList do
         # UI-111, TERM-41: the chats whose terminal is running, as the ids the
         # terminal registry gives.
         terminals: [],
+        # ISOL-41, UI-115: the chats whose jail is off, read from the store with
+        # the list rather than from a row's own template, which LiveView's
+        # change tracking never re-renders on its own.
+        jails: [],
         # UI-105, UI-108: the filters the list is shown under, all on until a
         # press (UI-106) or the tab's stored value (UI-108) says otherwise.
         filters: @filters,
@@ -152,7 +156,8 @@ defmodule EliaWeb.ChatList do
       input: Elia.Agent.awaiting_input(),
       paused: Elia.Agent.paused(),
       running: Elia.Agent.running(),
-      terminals: Elia.Terminal.running_ids()
+      terminals: Elia.Terminal.running_ids(),
+      jails: for(chat <- chats, Elia.Store.load_jail(chat.id) == false, do: chat.id)
     )
   end
 
@@ -317,12 +322,7 @@ defmodule EliaWeb.ChatList do
     # doesn't carry — a chat's done flag (STORE-35, DONE-2), or a task chat
     # started since the page drew the list. A page that shows no list pays
     # nothing (UI-92).
-    socket =
-      if socket.assigns.chat_list.open or socket.assigns.chat_list.chats != [] do
-        refresh(socket)
-      else
-        socket
-      end
+    socket = if listed?(socket), do: refresh(socket), else: socket
 
     # UI-47, UI-58, UI-59, UI-72, UI-76: the event says what the chat is doing
     # now, so its row reads that — whatever the list, read a moment ago, said
@@ -347,7 +347,21 @@ defmodule EliaWeb.ChatList do
      )}
   end
 
+  # ISOL-41, UI-115: a chat's jail was turned off or on, so its row shows the
+  # mark or drops it. The row reads the setting from the store (STORE-26), so
+  # the list is read again — as it is for a status change — where a list is on
+  # screen, and a page that shows none pays nothing (UI-92).
+  defp handle_info({:chat_jail, _id, _on?}, socket) do
+    {:cont, if(listed?(socket), do: refresh(socket), else: socket)}
+  end
+
   defp handle_info(_message, socket), do: {:cont, socket}
+
+  # UI-92: whether a list is on screen — the drawer on a page that keeps none
+  # of its own, or the sidebar of a page about a chat — so a page that shows
+  # none reads nothing.
+  defp listed?(socket),
+    do: socket.assigns.chat_list.open or socket.assigns.chat_list.chats != []
 
   # UI-47, UI-58, UI-59, UI-72, UI-76: the markers one chat's status event sets.
   defp put_status_marks(socket, id, status) do
@@ -632,12 +646,19 @@ defmodule EliaWeb.ChatList do
         # derivation its header (UI-48) reads too.
         status: ChatStatus.for_chat(assigns.chat, assigns.statuses),
         terminal: assigns.chat.id in Map.get(assigns.statuses, :terminals, []),
+        # ISOL-41, UI-115: whether the chat's jail is off, as the list read it
+        # from the store (STORE-26).
+        jail: assigns.chat.id in Map.get(assigns.statuses, :jails, []),
         # WTREE-1: whether the chat still has a worktree, read from what the
         # last scan found rather than from the filesystem (WTREE-4).
         worktree: Elia.Worktrees.exists?(assigns.chat.id),
         # EAPI-14, EAPI-17: whether the operator started this chat, so its row
         # says so — the one thing that tells it from a chat the user began.
-        api: api_started?(assigns.chat)
+        api: api_started?(assigns.chat),
+        # ISOL-41, UI-115: whether the chat's jail is off, so its row says so —
+        # the setting the chat carries, from the store's cheap read (STORE-26),
+        # as the marker above it is.
+        jail: Elia.Store.load_jail(assigns.chat.id) == false
       )
 
     ~H"""
@@ -660,6 +681,7 @@ defmodule EliaWeb.ChatList do
         terminal={@terminal}
         worktree={@worktree}
         api={@api}
+        jail={@jail}
         active={@active}
         now={@now}
         scope={@scope}
@@ -674,6 +696,7 @@ defmodule EliaWeb.ChatList do
   attr :terminal, :boolean, required: true
   attr :worktree, :boolean, required: true
   attr :api, :boolean, required: true
+  attr :jail, :boolean, required: true
   attr :active, :boolean, required: true
   attr :now, :any, required: true
   attr :scope, :string, default: ""
@@ -707,6 +730,9 @@ defmodule EliaWeb.ChatList do
         <%!-- EAPI-14, EAPI-17: the mark a chat the operator started gets, so
         the user tells it from a chat they began. --%>
         <ChatStatus.api_mark :if={@api} id={"#{@scope}chat-api-#{@chat.id}"} />
+        <%!-- ISOL-41, UI-115: the mark a chat whose jail is off gets, so the
+        user sees where a command reaches the whole machine. --%>
+        <ChatStatus.jail_mark :if={@jail} id={"#{@scope}chat-jail-#{@chat.id}"} />
         <span class="block min-w-0 flex-1 truncate">{@chat.title}</span>
       </span>
       <time

@@ -1678,6 +1678,34 @@ defmodule EliaWeb.ChatLiveTest do
     end)
   end
 
+  # UI-115, ISOL-41: a chat whose jail is off shows the small unjailed mark
+  # beside its status indicator in the sidebar, a chat whose jail is on shows
+  # none, and the mark follows the setting's announcement while the list is on
+  # screen, the row reading the setting again from the store.
+  test "a chat's row marks a chat whose jail is off", %{conn: conn} do
+    with_empty_store(fn ->
+      unjailed = Agent.new_id()
+      :ok = Elia.Store.save(unjailed, [Message.user("where I left off")], jail: false)
+      jailed = saved_chat()
+
+      {:ok, view, _html} = live(conn, ~p"/c/#{unjailed}")
+
+      assert has_element?(view, "#chat-jail-#{unjailed}[data-jail='off'][title='Not jailed']")
+      refute has_element?(view, "#chat-jail-#{jailed}")
+      # UI-59: the status indicator is still there, unchanged — the mark is
+      # beside it, not in its place.
+      assert has_element?(view, "#chat-status-#{unjailed}")
+
+      # ISOL-41: the session saves the setting before it announces it, and the
+      # row reads the store again (UI-92).
+      :ok = Elia.Store.save(unjailed, [Message.user("where I left off")], jail: true)
+      announce_jail(unjailed, true)
+
+      assert has_element?(view, "#chat-row-#{unjailed}")
+      refute has_element?(view, "#chat-jail-#{unjailed}")
+    end)
+  end
+
   # WTREE-2: a chat whose worktree still exists marks it in its own header — the
   # title header of an ordinary chat (UI-96) and the task header of a task chat
   # (UI-48) — and a chat without one marks nothing.
@@ -1731,6 +1759,12 @@ defmodule EliaWeb.ChatLiveTest do
   end
 
   # A chat `/` can resume: saved with one message, so it has a title (STORE-7).
+  # ISOL-41: a chat's jail setting changed, as the session announces it on the
+  # agent activity topic after it saves the setting.
+  defp announce_jail(id, on?) do
+    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
+  end
+
   defp saved_chat do
     id = Agent.new_id()
     :ok = Elia.Store.save(id, [Message.user("where I left off")])

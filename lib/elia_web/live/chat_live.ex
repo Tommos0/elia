@@ -2597,6 +2597,11 @@ defmodule EliaWeb.ChatLive do
   # clause), so there is nothing here to do with it.
   def handle_info({:chat_terminal, _id, _running?}, socket), do: {:noreply, socket}
 
+  # ISOL-41, UI-115: a chat's jail was turned off or on. This page draws the chat
+  # list's own rows (`EliaWeb.ChatList`'s hook, which runs before this clause),
+  # so there is nothing here to do with it.
+  def handle_info({:chat_jail, _id, _on?}, socket), do: {:noreply, socket}
+
   # Keeps the transcript's item times current (MSGAT-6), by sending again the
   # items whose text has moved on. The chat list has its own clock, wherever it
   # is shown (`EliaWeb.ChatList`, UI-34, UI-92).

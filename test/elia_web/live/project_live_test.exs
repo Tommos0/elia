@@ -51,7 +51,42 @@ defmodule EliaWeb.ProjectLiveTest do
     refute has_element?(view, "#project-chat-terminal-#{marked}")
   end
 
+  # PROJ-64, ISOL-41: a row of the project's chats marks a chat whose jail is
+  # off, and a row whose chat is jailed shows nothing; the mark follows the
+  # setting's announcement.
+  test "a chat's row marks a chat whose jail is off", %{conn: conn} do
+    dir = make_dir("jail-mark")
+    {:ok, project} = Projects.create("Widgets", dir)
+    jailed = save_chat(project.id, title: "Jailed")
+    unjailed = save_chat(project.id, title: "Not jailed", jail: false)
+
+    {:ok, view, _html} = live(conn, ~p"/p/#{project.id}")
+
+    assert has_element?(view, "#project-chat-jail-#{unjailed}[data-jail='off']")
+    refute has_element?(view, "#project-chat-jail-#{jailed}")
+
+    # ISOL-41: the session saves the setting before it announces it, and the
+    # row reads the store again.
+    :ok =
+      Elia.Store.save(unjailed, [Message.user("hi")],
+        project: project.id,
+        title: "Not jailed",
+        jail: true
+      )
+
+    announce_jail(unjailed, true)
+
+    assert has_element?(view, "#project-chat-#{unjailed}")
+    refute has_element?(view, "#project-chat-jail-#{unjailed}")
+  end
+
   # One saved chat in a project (STORE-6), removed when the test ends.
+  # ISOL-41: a chat's jail setting changed, as the session announces it on the
+  # agent activity topic after it saves the setting.
+  defp announce_jail(id, on?) do
+    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
+  end
+
   defp save_chat(project, opts) do
     id = Agent.new_id()
     on_exit(fn -> Elia.Store.delete(id) end)

@@ -104,6 +104,14 @@ replaced (PROJ-23) is gone: a project is opened and changed from its own page
   running. It is right on first render, from `Elia.Terminal.running_ids/0`
   (TERM-41), and follows the terminal's activity topic while the page is open,
   as the rows follow a status change (DASH-8).
+- **DASH-16** Every row of the dashboard that draws a chat — the "Continue"
+  card's chat (DASH-3), a "Needs attention" row (DASH-5) and a "Recent chats"
+  row (DASH-7) — draws the unjailed mark (UI-115) for a chat that is unjailed,
+  under its own ids (`#continue-jail`, `#attention-jail-<id>`,
+  `#recent-jail-<id>`), and nothing in a row whose chat is jailed. It is right
+  on first render, from `Elia.Store.load_jail/1` (ISOL-41), and follows the
+  setting's announcement on the agent activity topic (ISOL-41) while the page
+  is open, as the rows follow a status change (DASH-8).
 
 ### Projects
 
@@ -164,6 +172,7 @@ replaced (PROJ-23) is gone: a project is opened and changed from its own page
 of UI-77), `EliaWeb.Layouts`, `Elia.Store.latest/1` (STORE-29),
 `Elia.Projects`, `Elia.Agent` (statuses),
 `Elia.Terminal` (the ids with a terminal running, TERM-41, DASH-15),
+`Elia.Store` (the jail setting a row reads, STORE-26, ISOL-41, DASH-16),
 `Elia.SystemStats` (DASH-10), `Elia.Deploy.status/0` (DASH-11) and
 `Elia.Deploy.changes/0` (DASH-14).
 
@@ -173,9 +182,9 @@ of UI-77), `EliaWeb.Layouts`, `Elia.Store.latest/1` (STORE-29),
   "Continue" card and a done chat being skipped, "Needs attention", "Recent
   chats" and the room its title gets, the refresh, "Projects" and the link a
   project's row carries to its own page, "System",
-  "Deploy" and "What's new", and the terminal mark a row shows while that
-  chat's terminal is running — DASH-1, DASH-3 to DASH-11, DASH-13, DASH-14,
-  DASH-15).
+  "Deploy" and "What's new", the terminal mark a row shows while that chat's
+  terminal is running, and the unjailed mark a row shows for a chat whose jail
+  is off — DASH-1, DASH-3 to DASH-11, DASH-13, DASH-14, DASH-15, DASH-16).
 - `test/elia_web/live/chat_live_test.exs` (the dashboard as `/`, DASH-1, DASH-2;
   what `/chats` opens, UI-77).
 - `test/elia_web/live/chat_drawer_test.exs` (the drawer the dashboard's header

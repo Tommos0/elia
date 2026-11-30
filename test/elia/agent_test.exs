@@ -3553,6 +3553,23 @@ defmodule Elia.AgentTest do
     assert %{settings: %{jail: true}} = Agent.snapshot(id)
   end
 
+  # ISOL-41: a change that names the jail is announced on the agent activity
+  # topic, as the setting now stands, so a list of chats can mark the unjailed
+  # ones; a change that names no jail announces nothing.
+  test "a change to the jail is announced where the chat lists follow it", %{id: id} do
+    :ok = Agent.subscribe_activity()
+
+    :ok = Agent.set_jail(id, false)
+    assert_receive {:chat_jail, ^id, false}
+
+    :ok = Agent.set_jail(id, true)
+    assert_receive {:chat_jail, ^id, true}
+
+    :ok = Agent.set_settings(id, %{effort: "low"})
+    assert_receive {:agent, ^id, {:settings, %{effort: "low"}}}
+    refute_receive {:chat_jail, _, _}
+  end
+
   # NET-1, NET-3, NET-28, SESS-41: a chat's network setting is its mode — the
   # entries are its project's — set, broadcast like its other settings, and
   # shown in the snapshot; what its commands are limited by carries the

@@ -97,6 +97,12 @@ leaving the page.
   none shows nothing. It is right on first render, from
   `Elia.Terminal.running_ids/0` (TERM-41), and follows the terminal's activity
   topic while the page is open, as the rows follow a status change (ACTIVE-7).
+- **ACTIVE-14** A row of the menu (ACTIVE-5) whose chat is unjailed shows the
+  unjailed mark (UI-115) beside its status indicator, under the control's own
+  ids (`#active-chats-jail-<id>`), and a row whose chat is jailed shows nothing.
+  It is right on first render, from `Elia.Store.load_jail/1` (ISOL-41), and
+  follows the setting's announcement on the agent activity topic (ISOL-41)
+  while the page is open, as the rows follow a status change (ACTIVE-7).
 
 ## Out of scope
 
@@ -139,7 +145,9 @@ STORE-55): the stored shape is the one that is already there.
   behind (STORE-31), and follows the activity topic
   (`Elia.Agent.subscribe_activity/0`) for ACTIVE-7; the terminal mark a row
   shows (ACTIVE-13) comes from `Elia.Terminal.running_ids/0` and the terminal's
-  activity topic (`Elia.Terminal.subscribe_activity/0`, TERM-41).
+  activity topic (`Elia.Terminal.subscribe_activity/0`, TERM-41); the unjailed
+  mark a row shows (ACTIVE-14) comes from `Elia.Store.load_jail/1` (STORE-26)
+  and the jail's announcement on the agent activity topic (ISOL-41).
 - `EliaWeb.Layouts` — the control and its menu in the header, drawn from that
   state (ACTIVE-1, ACTIVE-5, ACTIVE-6), which is what keeps it on every page.
 - `EliaWeb.ChatRowMenu` — a chat row's own menu, the box a name is typed in, and
@@ -176,7 +184,8 @@ STORE-55): the stored shape is the one that is already there.
   saving the name, the done entry marking the chat done and taking its row out of
   the menu, and the delete entry removing the row (ACTIVE-8 to ACTIVE-12); and the
   terminal mark on the row of a chat whose terminal is running, and on no other
-  row (ACTIVE-13).
+  row (ACTIVE-13); and the unjailed mark on the row of a chat whose jail is off,
+  and on no other row (ACTIVE-14).
 - `test/elia_web/browser/chat_row_menu_test.exs` — the gesture in a real
   browser, for a chat list's rows and for the header's (UI-103, UI-104,
   ACTIVE-8), and the done entry, offered for an idle chat and gone for any other

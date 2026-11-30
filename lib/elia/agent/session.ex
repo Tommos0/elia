@@ -358,6 +358,10 @@ defmodule Elia.Agent.Session do
         # message (SESS-14, CSET-6).
         state = if state.messages == [], do: state, else: save(state)
         broadcast(state, {:settings, public_settings(state)})
+        # ISOL-41: a chat's jail setting is one a list of chats shows, so the
+        # change is announced where those pages follow it — the activity topic
+        # they already subscribe to (SESS-19) — as the setting now stands.
+        if Map.has_key?(changes, :jail), do: announce_jail(state.id, settings(state).jail)
         {:reply, :ok, approve_newly_allowed(state, changes)}
 
       {:error, message} ->
@@ -2152,6 +2156,12 @@ defmodule Elia.Agent.Session do
       Elia.Agent.activity_topic(),
       {:chat_status, id, status}
     )
+  end
+
+  # ISOL-41: a chat's jail setting, on the topic that lists of chats follow
+  # beside their status events.
+  defp announce_jail(id, on?) do
+    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
   end
 
   defp put_tool_status(state, call_id, status) do

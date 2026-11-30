@@ -260,6 +260,19 @@ scrolled up within it was pulled back to the end by the content arriving next.
   header's active chats (ACTIVE-13), the dashboard's rows (DASH-15) and a
   project's chats (PROJ-59).
 
+- **UI-115** A chat whose jail is off (ISOL-16) shows a small unjailed mark
+  beside its status indicator (UI-59): `<scope>chat-jail-<chat id>`, scoped as
+  the row's other ids are (UI-92), an icon (`hero-lock-open`) with the `title`
+  "Not jailed". A chat whose jail is on, and one that carries no setting
+  (STORE-26), show none, and the mark neither takes the status indicator's place
+  nor changes what it shows. It is right on first render, from
+  `Elia.Store.load_jail/1` (ISOL-41), and follows the setting's announcement on
+  the agent activity topic (ISOL-41), so a chat turned unjailed or jailed while
+  the list is on screen gains or loses the mark without a reload. Every list
+  that draws a chat's row draws the mark with it: the sidebar and the drawer
+  (UI-4, UI-92), the header's active chats (ACTIVE-14), the dashboard's rows
+  (DASH-16) and a project's chats (PROJ-64).
+
 - **UI-112** A chat whose sub-tasks the list holds draws them behind a dropdown
   under its own row (`#chat-subtasks-<id>`), collapsed whenever the list is
   drawn: only the trigger shows — a chevron and the count of UI-113 — and the
@@ -846,14 +859,15 @@ the hidden tool calls leave with a one-line summary of the current step.
 `EliaWeb.ChatLive`, `EliaWeb.Markdown`, `EliaWeb.Router`, `EliaWeb.Layouts`
 (the app shell the chat fills, `#app-shell`, UI-78),
 `EliaWeb.ChatStatus` (a chat's status and its icon, including a done chat's,
-UI-59, UI-80),
+UI-59, UI-80; the unjailed mark a row draws, UI-115),
 `Elia.Agent` and `Elia.Agent.Session` (the chat's done flag: `set_done/2`, the
 `{:done, on?}` event, and clearing it when a message continues the chat, UI-79,
 DONE-9),
 `Elia.Terminal` (which chats have a terminal running, `running_ids/0`, and the
 activity topic the list follows, TERM-41, UI-111),
 `Elia.Store` (the chat `/chats` resumes, STORE-29, UI-77; the title a row and the
-page show, STORE-33, UI-74; the done flag a row shows, STORE-35, UI-80),
+page show, STORE-33, UI-74; the done flag a row shows, STORE-35, UI-80; the jail
+setting a row reads, STORE-26, ISOL-41, UI-115),
 `EliaWeb.ChatSettingsLive` (the per-chat settings page the composer links to,
 CSET; the model picker, the auto-approve switches and the jail switch,
 UI-38, UI-39, UI-67, UI-68).
@@ -910,9 +924,10 @@ same pages (UI-85). The store itself is unchanged: a page is a prefix of
   their badges, a multi-line command's collapsed card — UI-98, UI-99 — the
   sidebar and its rows, its row menu and renaming a chat in a row, a delete,
   the Markdown in a reply, and what `/chats`
-  opens, and the terminal mark a row shows while that chat's terminal is
-  running — UI-2, UI-6 to UI-10, UI-18, UI-25, UI-29 to UI-37, UI-45, UI-59,
-  UI-63 to UI-66, UI-77, UI-103, UI-104, UI-111).
+  opens, the terminal mark a row shows while that chat's terminal is running
+  and the unjailed mark a row shows for a chat whose jail is off — UI-2, UI-6
+  to UI-10, UI-18, UI-25, UI-29 to UI-37, UI-45, UI-59, UI-63 to UI-66, UI-77,
+  UI-103, UI-104, UI-111, UI-115).
 - No test: UI-5, UI-11, UI-13, UI-22 to UI-24, UI-49 — no test in the
   tree asserts them: the sidebar's "No chats yet" state, the "Working" indicator
   while a turn runs with nothing streamed yet, a `{:reset, messages}` rebuilding

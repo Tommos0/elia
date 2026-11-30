@@ -326,6 +326,16 @@ is harmless.
   A chat's own setting can only turn it off, never force it on where the host
   says no.
 
+- **ISOL-41** A chat's jail setting is readable for a chat whose session isn't
+  running, and a change to it is published where a page that lists chats can
+  follow it: `Elia.Store.load_jail/1` answers what the chat's file carries
+  (STORE-26), and a `set_settings/2` change that names `jail` (SESS-41, ISOL-16)
+  is announced on the agent activity topic (SESS-19) as `{:chat_jail, id, on?}`,
+  carrying the chat's id and its setting as it now stands, so a list of chats
+  shows which of them run unjailed (UI-115) and keeps that current with the one
+  subscription it already holds rather than one per chat. A settings change that
+  names no jail announces nothing.
+
 ### Asking for no jail
 
 The chat's setting is the user's (ISOL-16). Work that needs the machine a jail
@@ -496,7 +506,8 @@ what a jailed command can reach — ISOL-13; `run/2` takes `:jail` and
 `Elia.Skills.Shell` (the chat id a command is given, `ELIA_CHAT_ID`, SHELL-14),
 `Elia.Skills.Folder`
 and `Elia.Harness` (pass the chat's setting from the tool context),
-`Elia.Agent.Session` (the setting, its event, its save), `Elia.Store`
+`Elia.Agent.Session` (the setting, its event, its save, and the announcement
+of a change to it that a list of chats follows, ISOL-41), `Elia.Store`
 (`save/3`'s `jail:`, `load_jail/1`), `Elia.Deploy` (spawns `git`
 through `Elia.Shell.run/2`, and the deploy's own fetch of the trunk's
 dependencies, DEPLOY-18),
@@ -557,6 +568,9 @@ lock, and `Elia.Deploy`'s worktree administration.
 - `test/elia/agent_test.exs` and `test/elia/tasks_test.exs` (the setting, what
   the tool context carries, and a child that inherits it — ISOL-15, ISOL-16,
   ISOL-18).
+- `test/elia/agent_test.exs` (a change that names the jail announced on the
+  agent activity topic, carrying the chat and the setting as it now stands, and
+  a change that names no jail announcing nothing — ISOL-41).
 - `test/elia/store_test.exs` (the setting saved and loaded, ISOL-16).
 - `test/elia/skills/shell_test.exs` (the tool's description and the skill's
   instructions say the command is jailed and that a call may ask for no jail,

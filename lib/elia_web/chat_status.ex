@@ -16,8 +16,9 @@ defmodule EliaWeb.ChatStatus do
   what the row and the header use. `terminal_mark/1` is the separate mark a chat
   whose terminal is running shows beside it (UI-111): a terminal is a fact about
   the chat, not a status it has. `api_mark/1` is the same kind of mark for a chat
-  the operator started (EAPI-17), and `worktree_mark/1` for one that still has a
-  worktree (WTREE-1).
+  the operator started (EAPI-17), `worktree_mark/1` for one that still has a
+  worktree (WTREE-1), and `jail_mark/1` for one whose jail is off (ISOL-41,
+  UI-115).
   """
   use EliaWeb, :html
 
@@ -147,6 +148,27 @@ defmodule EliaWeb.ChatStatus do
       class="inline-flex shrink-0 items-center text-base-content/50"
     >
       <.icon name="hero-square-2-stack" class="size-3.5" />
+    </span>
+    """
+  end
+
+  @doc """
+  ISOL-41, UI-115: the small mark a chat's row draws beside its status indicator
+  while that chat's jail is off (ISOL-16) — the icon, and the words on hover. It
+  never stands in for the indicator itself, which still says what the chat is
+  doing.
+  """
+  attr :id, :string, required: true
+
+  def jail_mark(assigns) do
+    ~H"""
+    <span
+      id={@id}
+      data-jail="off"
+      title="Not jailed"
+      class="inline-flex shrink-0 items-center text-base-content/50"
+    >
+      <.icon name="hero-lock-open" class="size-3.5" />
     </span>
     """
   end

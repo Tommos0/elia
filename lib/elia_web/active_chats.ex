@@ -112,6 +112,10 @@ defmodule EliaWeb.ActiveChats do
   # shows the mark or drops it.
   defp handle_info({:chat_terminal, _id, _running?}, socket), do: {:cont, refresh(socket)}
 
+  # ISOL-41, UI-115: a chat's jail was turned off or on, so its row shows the
+  # mark or drops it; the rows read the setting themselves.
+  defp handle_info({:chat_jail, _id, _on?}, socket), do: {:cont, refresh(socket)}
+
   defp handle_info(_message, socket), do: {:cont, socket}
 
   ## The control
@@ -227,6 +231,8 @@ defmodule EliaWeb.ActiveChats do
                 :if={chat.terminal}
                 id={"active-chats-terminal-#{chat.id}"}
               />
+              <%!-- ISOL-41, UI-115: the mark a chat whose jail is off gets. --%>
+              <ChatStatus.jail_mark :if={chat.jail} id={"active-chats-jail-#{chat.id}"} />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm">{chat.title}</span>
                 <span class="block truncate text-xs text-base-content/60">{chat.project}</span>
@@ -251,6 +257,9 @@ defmodule EliaWeb.ActiveChats do
     # ACTIVE-13, TERM-41: the chats whose terminal is running, right on first
     # render.
     terminals = Elia.Terminal.running_ids()
+    # ACTIVE-14, ISOL-41: the chats whose jail is off, read with the list so a
+    # row that draws them is re-rendered when one changes.
+    jails = for chat <- chats, Elia.Store.load_jail(chat.id) == false, do: chat.id
 
     marks = %{
       awaiting: Elia.Agent.awaiting_approval(),
@@ -259,7 +268,7 @@ defmodule EliaWeb.ActiveChats do
       running: Elia.Agent.running()
     }
 
-    rows = Enum.map(chats, &row(&1, projects, marks, terminals))
+    rows = Enum.map(chats, &row(&1, projects, marks, terminals, jails))
 
     %{
       chats: Enum.take(rows, @listed),
@@ -270,7 +279,7 @@ defmodule EliaWeb.ActiveChats do
     }
   end
 
-  defp row(chat, projects, marks, terminals) do
+  defp row(chat, projects, marks, terminals, jails) do
     status =
       ChatStatus.status(chat, %{
         awaiting: chat.id in marks.awaiting,
@@ -287,7 +296,9 @@ defmodule EliaWeb.ActiveChats do
       project: Map.get(projects, chat.project_id, "Elia"),
       status: status,
       # ACTIVE-13: whether its terminal is running (TERM-41).
-      terminal: chat.id in terminals
+      terminal: chat.id in terminals,
+      # ISOL-41, UI-115: whether its jail is off, as the list read it (STORE-26).
+      jail: chat.id in jails
     }
   end
 
