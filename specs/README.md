@@ -187,6 +187,7 @@ it.
 | [Flash messages](flashes.md) | `FLASH` | A notice the app puts in the LiveView flash goes away by itself about a second after it appeared; the close button still hides it at once, and the two notices the connection draws are not on that timer |
 | [Spec hygiene](spec-hygiene.md) | `SPEC` | The rules that keep `specs/` coherent — including reserving the requirement IDs a chat is about to use — and the lint that fails the suite on the ones a machine can decide |
 | [Test traceability](test-traceability.md) | `TRACE` | Every requirement is accounted for by a test file that exists or by a `No test:` line saying why, and a lint keeps it true |
+| [Elia API](elia-api.md) | `EAPI` | One route that takes text and answers text, backed by an operator session whose tools manage chats — start one with a task, read its state and its open calls, answer them, stop it — and nothing on the machine is reachable through it |
 
 ## Plans
 

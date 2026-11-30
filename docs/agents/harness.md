@@ -109,6 +109,7 @@ once, and `grep -c '~~'` before and after is the cheap check.
 
 - Debugging the harness itself: every `shell` tool call gets a fresh `/tmp` and pid namespace of its own (ISOL-2), so a script one call writes is gone by the next — write the script and run it in the same command, and have it print what you need.
 - A turn is not verified: nothing runs `mix test` for you at the end of a turn, and nothing is rolled back. Run the tests — `mix test`, or plain `mix precommit` (a command never inherits the server's `MIX_ENV`, ISOL-24) — before finishing a change; a deploy runs the full suite in the live tree again (DEPLOY-5). A change you judge safe without a run — a docs, spec or comment edit — may skip it, with a line in your last message saying why the skip was safe (`AGENTS.md`).
+- A suite run from a chat in the live tree inherits the environment of the running server, and two variables in it fail tests that have nothing to do with the change: `ELIA_ALLOWED_ORIGINS` fails the three `EliaWeb.SocketOriginTest` tests that want `check_origin` to be `:conn` (the handshake is refused with 403 instead of upgraded), and `ELIA_SUPERVISED` fails two `Elia.DeploymentTest` restart tests. `env -u ELIA_ALLOWED_ORIGINS -u ELIA_SUPERVISED mix test <files>` shows the real result; neither is a fault in the change.
 
 ## Waiting on a sub-task
 
