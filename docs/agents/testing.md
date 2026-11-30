@@ -357,6 +357,14 @@ excluded`). Run that one yourself instead:
   (SUITE-15). A partition is started by the script's own shell, never from a
   command substitution: `pid=$(start ...)` leaves the job a grandchild of the
   shell, `wait` then cannot wait for it, and every partition reads as failed.
+- `bin/test --plan` prints the split and the command each partition would run
+  and runs nothing, so a partition that failed in a full run can be run by hand —
+  the run removes its own directory, logs included, when it ends. Run the script
+  from `bin/`: a copy of it elsewhere works in the wrong directory, since it
+  `cd`s to `$(dirname "$0")/..`. Leave its run directory under `/tmp`: a `TMPDIR`
+  pointing inside a work tree puts it in a git repository, and the git, proxy,
+  reserve and snapshot tests then fail wholesale (18 in partition 4, for one
+  chat that tried it).
 - `capture_log([level: :info], fun)` does **not** raise the level in this Elixir
   (1.18): the test env logs at `:warning` (`config/test.exs`), so an `Logger.info`
   inside it is captured as `""` and the assertion fails as if nothing were logged.

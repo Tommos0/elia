@@ -221,6 +221,12 @@ defmodule Elia.Projects do
   # a hot reload cannot add a child to (DEPLOY-6) is the tree this write is in.
   defp locked(fun), do: :global.trans({__MODULE__, self()}, fun)
 
+  # The key is a lock's `{ResourceId, LockRequesterId}` pair, and both parts
+  # matter: two callers contend on the *resource* — this module — so they are
+  # serialized, while the requester is the calling process, so a nested call from
+  # the process that holds the lock is reentrant (a constant requester would make
+  # the lock reentrant for every process, and serialize nothing at all).
+
   @doc """
   A project's directories (PROJ-60, ISOL-34): what its chats' jails hold beside
   the workspace, each entry the absolute path of a directory and whether it is
