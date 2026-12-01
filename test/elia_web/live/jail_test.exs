@@ -186,6 +186,50 @@ defmodule EliaWeb.JailTest do
     assert %{settings: %{auto_approve: []}} = Agent.snapshot(id)
   end
 
+  # ISOL-17, ISOL-15: the prompt a call is waiting on names the jail that call
+  # will run under — the setting its step began with — and a flip while the
+  # prompt is open changes the page's own state without changing the prompt
+  # (the chat's side follows from the notice test in test/elia/agent_test.exs,
+  # "a jail flipped mid-turn reaches the calls after it", ISOL-33).
+  test "a prompt open when the jail is turned off keeps saying what that call will do", %{
+    conn: conn,
+    id: id
+  } do
+    FakeLLM.push(FakeLLM.assistant([FakeLLM.tool_call("c1", "shell", %{"command" => "echo hi"})]))
+
+    FakeLLM.push(FakeLLM.assistant([Message.text("Done.")]))
+
+    # APPR-14: a new chat auto-approves every tool, so this chat waits for the
+    # user.
+    {:ok, _pid} = Agent.ensure_started(id, auto_approve: [])
+
+    {:ok, view, _html} = live(conn, ~p"/c/#{id}")
+    Agent.subscribe(id)
+
+    view |> form("#chat-form", chat: %{text: "go"}) |> render_submit()
+    assert_receive {:agent, ^id, {:status, :awaiting_approval}}, 5000
+
+    # ISOL-17: the step began with the jail on, so the prompt says nothing yet.
+    assert has_element?(view, "#approve-c1")
+    refute has_element?(view, "#unjailed-c1")
+
+    # The user turns the chat's jail off while the prompt is open (SESS-30
+    # broadcasts it, CSET-8, UI-67).
+    :ok = Agent.set_jail(id, false)
+    assert %{settings: %{jail: false}} = Agent.snapshot(id)
+
+    # Rendering the view waits for the broadcast to be handled (SESS-30): the
+    # page's own jail note follows the setting…
+    render(view)
+    assert has_element?(view, "#jail-warning", "Not jailed")
+
+    # …while the prompt, which is a streamed item, keeps the jail its call will
+    # run under — the one its step began with — so it says nothing of a jail
+    # turned off at a call's request.
+    assert has_element?(view, "#approve-c1")
+    refute has_element?(view, "#unjailed-c1")
+  end
+
   # UI-69: a jailed chat's prompt doesn't mention it.
   test "a jailed chat's approval prompt doesn't say unjailed", %{conn: conn, id: id} do
     FakeLLM.push(FakeLLM.assistant([FakeLLM.tool_call("c1", "shell", %{"command" => "echo hi"})]))
