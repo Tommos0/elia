@@ -101,3 +101,20 @@ belongs under a header menu goes below `z-40`.
 - Which is what a chat's own look needs: `view_image` resolves a relative path
   against the chat's working directory (WD-13), so a chat `cd`'d into its worktree
   reads the preview it just took as `tmp/preview/<file>.png`.
+
+## A page in a frame
+
+`EliaWeb.Voice` frames the voice app — Stem — below the header
+(`specs/voice-panel.md`, VOICE-1 to VOICE-9). Two things it taught, in case
+another page ever frames something:
+
+- The `<iframe>` needs `allow="microphone"` or the microphone never opens inside
+  it, whatever the framed app asks for; Elia sets no `permissions-policy` of its
+  own that would veto it.
+- What the framed app must permit is its own `frame-ancestors`: Stem's
+  `content-security-policy` was Phoenix's default, `frame-ancestors 'self'`, so
+  `elia.wolk.run` framing `stem.wolk.run` is refused until that app names
+  Elia's origin. That is the other project's change, not Elia's.
+- Both apps behind the same Cloudflare tunnel is what makes Stem's session
+  cookie work in the frame: `*.wolk.run` is one site, so its `SameSite=Lax` is
+  sent there, and its LiveView socket connects as usual.

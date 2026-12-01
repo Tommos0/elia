@@ -189,6 +189,7 @@ it.
 | [Test traceability](test-traceability.md) | `TRACE` | Every requirement is accounted for by a test file that exists or by a `No test:` line saying why, and a lint keeps it true |
 | [Elia API](elia-api.md) | `EAPI` | One route that takes text and answers text, backed by an operator session whose tools manage chats — start one with a task, read its state and its open calls, answer them, stop it — and nothing on the machine is reachable through it |
 | [Operator log](operator-log.md) | `OPLOG` | Every request the Elia API's route handled — the text it carried and the answer it got, refusals included — newest first and live on a `/operator` page that outlives a restart, with a text input to give the operator a command from the UI |
+| [Voice panel](voice-panel.md) | `VOICE` | A control in the header shows the voice app — Stem — in a frame below the header without leaving the page, and takes it away again
 
 ## Plans
 

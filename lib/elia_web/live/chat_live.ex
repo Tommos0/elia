@@ -193,6 +193,7 @@ defmodule EliaWeb.ChatLive do
       chats={@chat_list}
       active_chats={@active_chats}
       new_project={@new_project}
+      voice={@voice}
       chats_sidebar
     >
       <%!-- UI-78: this fills the shell (`main`, a flex column) and lets its own

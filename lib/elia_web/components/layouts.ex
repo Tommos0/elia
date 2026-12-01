@@ -58,6 +58,11 @@ defmodule EliaWeb.Layouts do
   # than losing the modal.
   attr :new_project, :map, required: true, doc: "the new-project modal's state (PROJ-55)"
 
+  # VOICE-1: the voice panel's state (`EliaWeb.Voice`) — the header's control
+  # and the frame it shows. Required like the active chats control, so a page
+  # that does not hand it over fails to compile rather than losing the control.
+  attr :voice, :map, required: true, doc: "the voice panel's state (VOICE-1)"
+
   # ACTIVE-1: the active chats control's state (`EliaWeb.ActiveChats`). Every
   # page in the live session has it assigned, and the header draws the control
   # from it. Required, so a page that does not hand it over fails to compile
@@ -114,6 +119,9 @@ defmodule EliaWeb.Layouts do
           />
         </div>
         <div class="flex min-w-0 items-center gap-0.5 sm:gap-2">
+          <%!-- VOICE-1: the header's voice control, which shows the voice app
+          below the header and never leaves the page. --%>
+          <EliaWeb.Voice.control state={@voice} />
           <%!-- UI-32, UI-36, UI-91: the chat list's drawer toggle, on every
           page. Where the page keeps the list itself the drawer is that list's
           small-screen shape and the button goes with it (`lg:hidden`); on a
@@ -151,6 +159,9 @@ defmodule EliaWeb.Layouts do
       — so the header's own control stays reachable while it is open. --%>
       <main class="relative flex min-h-0 flex-1 flex-col">
         {render_slot(@inner_block)}
+        <%!-- VOICE-2, VOICE-5: the voice panel, over the page and below the
+        header — drawn only while it is open, which is what unloads the frame. --%>
+        <EliaWeb.Voice.panel state={@voice} />
         <%!-- UI-36, UI-91: the chat list's drawer and its backdrop, on the pages
         that keep no chat list of their own. It starts closed; the header's
         button opens it, a backdrop or Escape closes it. FEED-1: a backdrop is

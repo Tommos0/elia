@@ -183,6 +183,7 @@ defmodule EliaWeb.TerminalLive do
       chats={@chat_list}
       active_chats={@active_chats}
       new_project={@new_project}
+      voice={@voice}
     >
       <div class="flex min-h-0 flex-1 flex-col" style="min-height: 0">
         <div class="border-b border-base-300 px-4 py-3 sm:px-6">

@@ -34,6 +34,11 @@ end
 # preview host, and nothing changes.
 config :elia, EliaWeb.PreviewHost, host: System.get_env("ELIA_PREVIEW_HOST")
 
+# VOICE-7: the voice app the header's panel frames (specs/voice-panel.md) —
+# Stem, unless ELIA_VOICE_URL names another; set to nothing, the panel is off
+# and the header draws no control (VOICE-8).
+config :elia, EliaWeb.Voice, url: System.get_env("ELIA_VOICE_URL")
+
 config :elia, Elia.LLM.Anthropic, api_key: System.get_env("ANTHROPIC_API_KEY")
 config :elia, Elia.LLM.OpenRouter, api_key: System.get_env("OPENROUTER_API_KEY")
 

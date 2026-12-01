@@ -342,6 +342,7 @@ defmodule EliaWeb.FilesLive do
       chats={@chat_list}
       active_chats={@active_chats}
       new_project={@new_project}
+      voice={@voice}
       project_switch={:switch}
     >
       <div class="flex h-full flex-col lg:flex-row">

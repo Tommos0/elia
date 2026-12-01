@@ -61,7 +61,8 @@ defmodule EliaWeb.Router do
         EliaWeb.ClientTracker,
         EliaWeb.ChatList,
         EliaWeb.ActiveChats,
-        EliaWeb.NewProject
+        EliaWeb.NewProject,
+        EliaWeb.Voice
       ] do
       # DASH-1: `/` is the dashboard, the app's start URL (PWA-1) and the
       # header logo's target; it starts no chat.
