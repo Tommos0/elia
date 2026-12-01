@@ -69,6 +69,15 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   EAPI-13). A tool that only reads a chat's state, or answers a call in it, is
   not refused.
 
+- **EAPI-19** The operator's instructions make a request a chat rather than
+  work here: a request that would take more than a few seconds is one
+  `start_chat` with the request as its task, and the reply names that chat's id
+  and stops — the chat works on its own from the moment it starts, so the
+  operator neither does the work itself nor waits for it. A caller that asks
+  again later is asking how it is going, and is answered by reading the chat
+  again: its status, its last message and the calls it waits on (EAPI-9,
+  EAPI-10).
+
 ## Terms
 
 - **Caller** — the program on this machine that talks to the route: Stem.
@@ -152,10 +161,12 @@ is saved.
   saved by its own session on its first turn, as any chat of the app is; until
   then the settings page's link to it opens an empty chat.
 - `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14,
-  EAPI-18), a `Elia.Skill` the session is started with, and no other. A tool that
-  acts on a chat answers with a refusal for the operator's own chat and changes
-  nothing (EAPI-18); the tools that only read one, and the one that answers a
-  call in it, are not refused.
+  EAPI-18), a `Elia.Skill` the session is started with, and no other. Its
+  instructions (EAPI-19) make a request a chat whose id the reply names, so the
+  operator neither does the work here nor waits for it. A tool that acts on a
+  chat answers with a refusal for the operator's own chat and changes nothing
+  (EAPI-18); the tools that only read one, and the one that answers a call in
+  it, are not refused.
 - `lib/elia/api.ex` — the marker of EAPI-14 (STORE-56) and the toolset of
   EAPI-5 in one place, with EAPI-4's answer to "is this chat the operator's?"
   read from the settings and nothing else, so asking starts no session and
@@ -193,7 +204,7 @@ is saved.
 ## Tests
 
 - `test/elia/elia_api_test.exs` — the route and the toolset (EAPI-1 to EAPI-14,
-  EAPI-17, EAPI-18):
+  EAPI-17 to EAPI-19):
   a reply answered as text, a later request continuing the same session, the
   token and the empty and oversized body refusals, the busy refusal, the toolset
   that reaches nothing on the machine — for the operator's chat however its
@@ -203,9 +214,11 @@ is saved.
   kinds reported and then answered, the marker of a chat the operator made and
   that it survives a restart and a later use of the chat, a chat the user began
   and a sub-task reading as unmarked (EAPI-14), that marking such a chat done
-  writes no task result (EAPI-17), and the refusal of each tool that acts on the
+  writes no task result (EAPI-17), the refusal of each tool that acts on the
   operator's own chat, with the two tools that only read a chat still reading it
-  (EAPI-18).
+  (EAPI-18), and the instructions that send a request to a chat and name that
+  chat's id in the reply, a later ask being answered by reading the chat again
+  (EAPI-19).
 - `test/elia/store_test.exs` — the marker's own key (STORE-56): what a save
   writes, what `load_api_marker/1` reads back, and the `nil` it answers for a
   chat that has none.

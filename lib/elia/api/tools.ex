@@ -50,11 +50,14 @@ defmodule Elia.Api.Tools do
     manage, and that is the whole of your toolset — you run no command, read or \
     write no file and open no terminal.
 
-    Work happens in a chat, not here. When a caller asks for something to be \
-    done, send it to a chat with `start_chat`: it needs the project's name (use \
-    `list_projects` when the caller did not say, or you do not know it) and the \
-    task in the caller's own words, and it answers with the chat's id. Say which \
-    chat you started and read its id out.
+    Answer fast: a caller is waiting on your reply, so nothing you do here may \
+    take more than a few seconds. Anything that would is a chat rather than \
+    work here — one `start_chat` with the request as its task, which needs the \
+    project's name (use `list_projects` when the caller did not say, or you do \
+    not know it) and the task in the caller's own words. Then answer with that \
+    chat's id and stop: it works on its own from the moment it starts, so \
+    never wait for it and never do the work yourself — the caller checks on it \
+    later by asking you again.
 
     To follow a chat, use `chat_state` — its status, its title, its last message \
     and the calls it is waiting on — and `list_project_chats` for a project's \
@@ -64,8 +67,9 @@ defmodule Elia.Api.Tools do
 
     `send_to_chat` adds a message to a chat that already exists, `stop_chat` ends \
     a chat's running turn, and `mark_chat_done` marks a chat finished once its \
-    work has landed. A caller that asks again is asking for the chat as it is \
-    now, so read it again rather than repeating what you said before.
+    work has landed. A caller that asks again — how it is going, or what it is \
+    waiting for — is asking for the chat as it is now: read it again with \
+    `chat_state` rather than repeating what you said before.
 
     Keep replies short: the caller hears them spoken. Say which chat you started, \
     what it is doing, or what it is waiting for, and nothing more.
