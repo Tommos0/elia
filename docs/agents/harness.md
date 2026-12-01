@@ -213,6 +213,15 @@ things that cost a round trip each:
   are aiming at, so re-read the block after formatting rather than trusting the
   text from before it.
 
+- `sed`'s `c\` cannot carry a line ending in a literal backslash: `\\` at the end
+  of a `c\` text line ends the insert there, so the line after it is read as a new
+  sed command (`unknown command`), and a line that begins with `w` is the *write*
+  command — it quietly creates a file named after the rest of that line. For a
+  multi-line block whose lines end in `\` (an Elixir string, say), splice it in
+  with `awk 'NR==N{while((getline l < "/tmp/block")>0) print l} {print}' file`,
+  the block written in a quoted heredoc so its backslashes stay literal, and then
+  check `git diff` — and `git status`, for a file a `w` left behind.
+
 ## The terminal's keys
 
 `Elia.Terminal.keys/2` hands a name to `tmux send-keys`, so what a name becomes

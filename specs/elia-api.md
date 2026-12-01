@@ -69,13 +69,13 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   EAPI-13). A tool that only reads a chat's state, or answers a call in it, is
   not refused.
 - **EAPI-19** The operator's instructions make a request a chat rather than
-  work here: a request that would take more than a few seconds is one
-  `start_chat` with the request as its task, and the reply names that chat's id
-  and stops — the chat works on its own from the moment it starts, so the
-  operator neither does the work itself nor waits for it. A caller that asks
-  again later is asking how it is going, and is answered by reading the chat
-  again: its status, its last message and the calls it waits on (EAPI-9,
-  EAPI-10).
+  work here, and keep its own turn to a few seconds: a request for something to
+  be done is one `start_chat` with the request as its task, however quick it
+  looks, and the reply names that chat's id and stops — the chat works on its
+  own from the moment it starts, so the operator neither does the work itself
+  nor waits for it. A caller that asks again later is asking how it is going,
+  and is answered by reading the chat again: its status, its last message and
+  the calls it waits on (EAPI-9, EAPI-10).
 
 ## Terms
 
