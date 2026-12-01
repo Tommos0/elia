@@ -342,25 +342,6 @@ defmodule Elia.EliaApiTest do
     end
   end
 
-  ## EAPI-19
-
-  # EAPI-19: the operator is told to answer a request as a chat rather than by
-  # working or waiting here — one `start_chat` with the request as its task, and
-  # its id in the reply — and to answer a later ask by reading the chat again.
-  test "the operator's instructions make a request a chat whose id the reply names" do
-    instructions = Tools.instructions()
-
-    assert instructions =~ "more than a few seconds"
-    assert instructions =~ "start_chat"
-    assert instructions =~ "chat's id"
-    assert instructions =~ "never wait for it"
-    assert instructions =~ "asking you again"
-
-    # A caller that asks again later asks how it is going: the chat is read
-    # again rather than what was said before being repeated.
-    assert instructions =~ "read it again with `chat_state`"
-  end
-
   ## EAPI-7
 
   # EAPI-7: a tool the operator calls does not pause for an approval — the ones
@@ -947,6 +928,25 @@ defmodule Elia.EliaApiTest do
     # The refusal is about the call and not about the chat: the tool read the
     # operator's own chat rather than refusing it.
     refute message =~ "operator's own chat"
+  end
+
+  ## EAPI-19
+
+  # EAPI-19: the operator is told to answer a request as a chat rather than by
+  # working or waiting here — one `start_chat` with the request as its task, and
+  # its id in the reply — and to answer a later ask by reading the chat again.
+  test "the operator's instructions make a request a chat whose id the reply names" do
+    instructions = Tools.instructions()
+
+    assert instructions =~ "more than a few seconds"
+    assert instructions =~ "one `start_chat` with the request as its task"
+    assert instructions =~ "a request for something to be done is a chat however quick it looks"
+    assert instructions =~ "Then answer with that chat's id and stop"
+    assert instructions =~ "never wait for it and never do the work yourself"
+
+    # A caller that asks again later asks how it is going: the chat is read
+    # again rather than what was said before being repeated.
+    assert instructions =~ "read it again with `chat_state`"
   end
 
   ## The whole way through

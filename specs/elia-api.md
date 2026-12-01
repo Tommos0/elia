@@ -68,7 +68,6 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   it done — refuses the operator's own chat and changes nothing (EAPI-11,
   EAPI-13). A tool that only reads a chat's state, or answers a call in it, is
   not refused.
-
 - **EAPI-19** The operator's instructions make a request a chat rather than
   work here: a request that would take more than a few seconds is one
   `start_chat` with the request as its task, and the reply names that chat's id
@@ -161,8 +160,8 @@ is saved.
   saved by its own session on its first turn, as any chat of the app is; until
   then the settings page's link to it opens an empty chat.
 - `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14,
-  EAPI-18), a `Elia.Skill` the session is started with, and no other. Its
-  instructions (EAPI-19) make a request a chat whose id the reply names, so the
+  EAPI-18, EAPI-19), a `Elia.Skill` the session is started with, and no other.
+  Its instructions make a request a chat whose id the reply names, so the
   operator neither does the work here nor waits for it. A tool that acts on a
   chat answers with a refusal for the operator's own chat and changes nothing
   (EAPI-18); the tools that only read one, and the one that answers a call in

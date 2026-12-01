@@ -54,10 +54,11 @@ defmodule Elia.Api.Tools do
     take more than a few seconds. Anything that would is a chat rather than \
     work here — one `start_chat` with the request as its task, which needs the \
     project's name (use `list_projects` when the caller did not say, or you do \
-    not know it) and the task in the caller's own words. Then answer with that \
-    chat's id and stop: it works on its own from the moment it starts, so \
-    never wait for it and never do the work yourself — the caller checks on it \
-    later by asking you again.
+    not know it) and the task in the caller's own words. Nothing here does work \
+    at all, so a request for something to be done is a chat however quick it \
+    looks. Then answer with that chat's id and stop: it works on its own from \
+    the moment it starts, so never wait for it and never do the work yourself — \
+    the caller checks on it later by asking you again.
 
     To follow a chat, use `chat_state` — its status, its title, its last message \
     and the calls it is waiting on — and `list_project_chats` for a project's \
