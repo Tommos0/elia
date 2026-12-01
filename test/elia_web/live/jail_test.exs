@@ -186,11 +186,12 @@ defmodule EliaWeb.JailTest do
     assert %{settings: %{auto_approve: []}} = Agent.snapshot(id)
   end
 
-  # ISOL-17, ISOL-15: the prompt a call is waiting on names the jail that call
-  # will run under — the setting its step began with — and a flip while the
-  # prompt is open changes the page's own state without changing the prompt
-  # (the chat's side follows from the notice test in test/elia/agent_test.exs,
-  # "a jail flipped mid-turn reaches the calls after it", ISOL-33).
+  # ISOL-17, ISOL-15: a prompt names the jail its own call will run under, so a
+  # chat whose jail is turned off while a *jailed* call waits does not gain the
+  # mark on that call's prompt — however the transcript is drawn again — since
+  # the switch reaches the chat's next calls, not this one (the chat's own side
+  # is the notice test in test/elia/agent_test.exs, "a jail flipped mid-turn
+  # reaches the calls after it").
   test "a prompt open when the jail is turned off keeps saying what that call will do", %{
     conn: conn,
     id: id
@@ -223,9 +224,14 @@ defmodule EliaWeb.JailTest do
     render(view)
     assert has_element?(view, "#jail-warning", "Not jailed")
 
-    # …while the prompt, which is a streamed item, keeps the jail its call will
-    # run under — the one its step began with — so it says nothing of a jail
-    # turned off at a call's request.
+    # …and the transcript is drawn again, which rebuilds the card from the chat's
+    # history (UI-60, UI-61) — where a prompt read off the setting of the moment
+    # would gain the mark.
+    view |> element("#view-toggle") |> render_click()
+    view |> element("#view-toggle") |> render_click()
+
+    # ISOL-17: this call runs jailed — the step it belongs to began with the jail
+    # on — so its prompt still says nothing of a jail turned off at a request.
     assert has_element?(view, "#approve-c1")
     refute has_element?(view, "#unjailed-c1")
   end

@@ -474,15 +474,12 @@ and a file written now is what an older version wrote.
   session's state at a limit, `running/0`, `live?/1`, `delete/1`, a question
   held, a pause recorded and the stop a turn ends in, the loop and command a
   dying session ends, and the saves themselves: the interval, a save that fails
-  and the retry after it — SESS-2 to SESS-8,
-  SESS-10 to SESS-12, SESS-13, SESS-14 to SESS-32, SESS-34, SESS-37 to SESS-48).
+  and the retry after it — SESS-2 to SESS-13,
+  SESS-14 to SESS-32, SESS-34, SESS-37 to SESS-48).
 - No test: SESS-1 — that `ensure_started/2` returns the session already running
   for a chat id rather than starting a second one for it is relied on (a page
   opens a chat whose session a test started,
   `test/elia_web/live/chat_live_test.exs`) but never asserted.
-- No test: SESS-9 — that a message from a loop the session no longer runs is
-  dropped is asserted nowhere; the tests that stop a turn assert the transcript
-  it leaves, not a late message.
 - `test/elia/chat_titles_test.exs` (SESS-33, the
   title's event and its refusals).
 - `test/elia/chat_done_test.exs` (SESS-35,

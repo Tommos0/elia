@@ -630,10 +630,19 @@ defmodule Elia.Agent.Session do
     {:reply, :ok, finish_turn(state)}
   end
 
+  # SESS-15: as with `handle_call/3`, a state from before a struct field existed
+  # is upgraded before the message it was sent is handled — a session that
+  # outlives a hot reload (DEPLOY-6) keeps its own state, and a loop message
+  # would otherwise read a field it lacks and take the session down.
+  @impl true
+  def handle_info(msg, state) do
+    state = if current?(state), do: state, else: upgraded(state)
+    handle_loop_info(msg, state)
+  end
+
   # SESS-44: the save interval is over. A token that isn't the pending one is a
   # timer an earlier save already covered.
-  @impl true
-  def handle_info({:save_due, token}, state) do
+  defp handle_loop_info({:save_due, token}, state) do
     case Map.get(state, :save_timer) do
       {_timer, ^token} -> {:noreply, save(state)}
       _ -> {:noreply, state}
@@ -641,17 +650,21 @@ defmodule Elia.Agent.Session do
   end
 
   # Messages a stopped loop sent before it died.
-  def handle_info({tag, _}, %{task: nil} = state)
-      when tag in [:loop_event, :loop_append, :loop_compaction, :loop_retry] do
+  defp handle_loop_info({tag, _}, %{task: nil} = state)
+       when tag in [:loop_event, :loop_append, :loop_compaction, :loop_retry] do
     {:noreply, state}
   end
 
-  def handle_info({tag, _, _}, %{task: nil} = state)
-      when tag in [:loop_tool_status, :loop_await_approval, :loop_await_input] do
+  defp handle_loop_info({tag, _, _}, %{task: nil} = state)
+       when tag in [:loop_tool_status, :loop_await_input] do
     {:noreply, state}
   end
 
-  def handle_info({:loop_event, event}, state) do
+  # ISOL-15: the approval request carries the step's jail as a fourth element.
+  defp handle_loop_info({:loop_await_approval, _, _, _}, %{task: nil} = state),
+    do: {:noreply, state}
+
+  defp handle_loop_info({:loop_event, event}, state) do
     case event do
       {:text_delta, text} -> broadcast(state, {:delta, :text, text})
       {:reasoning_delta, text} -> broadcast(state, {:delta, :reasoning, text})
@@ -664,7 +677,7 @@ defmodule Elia.Agent.Session do
 
   # SESS-5, SESS-44: the loop's messages are saved once per interval, not one
   # write of the whole chat each.
-  def handle_info({:loop_append, message}, state),
+  defp handle_loop_info({:loop_append, message}, state),
     do: {:noreply, append(state, message, :later)}
 
   # COMPACT-29: the loop's mid-turn pass advanced the ladder. The session owns
@@ -672,11 +685,12 @@ defmodule Elia.Agent.Session do
   # as an automatic compaction at the turn start does — the transcript's
   # annotations and the estimate stay honest (COMPACT-24..COMPACT-26) and the
   # CTX-10 adjustment of the old view is dropped (COMPACT-27).
-  def handle_info({:loop_compaction, compaction}, state) when is_struct(compaction, Compaction) do
+  defp handle_loop_info({:loop_compaction, compaction}, state)
+       when is_struct(compaction, Compaction) do
     {:noreply, apply_compaction(state, take_ladder(state.compaction, compaction))}
   end
 
-  def handle_info({:loop_usage, usage}, state) when is_map(usage) do
+  defp handle_loop_info({:loop_usage, usage}, state) when is_map(usage) do
     # CTX-10, COMPACT-26: remember what we estimated for the request view this
     # step sent — the pure derivation of the history under the chat's compaction
     # state, which is what the loop sent (COMPACT-2, COMPACT-29) — so the context
@@ -689,7 +703,7 @@ defmodule Elia.Agent.Session do
     {:noreply, %{state | last_usage: usage}}
   end
 
-  def handle_info({:loop_tool_status, call_id, status}, state) do
+  defp handle_loop_info({:loop_tool_status, call_id, status}, state) do
     {:noreply, put_tool_status(state, call_id, status)}
   end
 
@@ -697,7 +711,7 @@ defmodule Elia.Agent.Session do
   # the step finishes. Nothing is broadcast or saved: the transcript, the chat
   # and the page are unaffected, and a record that can't be written is dropped
   # (TIME-8, `Elia.StepTiming.record/2`).
-  def handle_info({:loop_step_timing, entry}, state) when is_map(entry) do
+  defp handle_loop_info({:loop_step_timing, entry}, state) when is_map(entry) do
     Elia.StepTiming.record(state.id, entry)
     {:noreply, state}
   end
@@ -705,12 +719,12 @@ defmodule Elia.Agent.Session do
   # SESS-39, RETRY-3: a failed model call is being retried. Nothing is
   # appended or saved — a turn that recovered reads as one that ran without
   # interruption — and the turn keeps running.
-  def handle_info({:loop_retry, info}, state) do
+  defp handle_loop_info({:loop_retry, info}, state) do
     broadcast(state, {:retry, info})
     {:noreply, state}
   end
 
-  def handle_info({:loop_await_approval, pid, calls, jail}, state) do
+  defp handle_loop_info({:loop_await_approval, pid, calls, jail}, state) do
     # APPR-8: calls for auto-approved tools skip the user. APPR-19: a call the
     # loop marked `{:required, :always}` is never one of them.
     decisions =
@@ -740,7 +754,7 @@ defmodule Elia.Agent.Session do
   # ASK-3, ASK-6, SESS-34: the loop put this step's questions to the user and
   # waits. Every one of them is shown at once, as approvals are (APPR-3), and
   # the loop is released once all of them have an answer.
-  def handle_info({:loop_await_input, pid, calls}, state) do
+  defp handle_loop_info({:loop_await_input, pid, calls}, state) do
     pending = Map.new(calls, &{&1.id, nil})
     state = Enum.reduce(calls, state, &put_tool_status(&2, &1.id, :awaiting_input))
     state = mark_waiting(%{state | input: {pid, pending}})
@@ -751,7 +765,7 @@ defmodule Elia.Agent.Session do
   # SESS-27, SESS-37: the loop paused at a limit (LOOP-19) and waits for the
   # user. The pause is written into the transcript as well (LIMIT-10), so a chat
   # waiting on a decision says why however long afterwards it is opened.
-  def handle_info({:loop_pause, pid, limit}, %{task: %Task{pid: pid}} = state) do
+  defp handle_loop_info({:loop_pause, pid, limit}, %{task: %Task{pid: pid}} = state) do
     message = pause_message(limit)
     state = append(state, pause_notice(limit))
     state = set_status(%{state | pause: message}, :paused)
@@ -762,18 +776,18 @@ defmodule Elia.Agent.Session do
   # COMPACT-40, COMPACT-41: the summary the worker folded has landed. It is
   # applied as a summary alone, and the turn that was waiting on it — if there
   # was one — starts from it (COMPACT-42).
-  def handle_info({ref, result}, %{fold: %{ref: ref}} = state) do
+  defp handle_loop_info({ref, result}, %{fold: %{ref: ref}} = state) do
     Process.demonitor(ref, [:flush])
     {:noreply, apply_fold(state, result)}
   end
 
   # COMPACT-20, COMPACT-42: a fold whose worker died leaves the pruned view and
   # no error, and a turn waiting on it goes on without a summary.
-  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{fold: %{ref: ref}} = state) do
+  defp handle_loop_info({:DOWN, ref, :process, _pid, _reason}, %{fold: %{ref: ref}} = state) do
     {:noreply, start_pending_turn(%{state | fold: nil})}
   end
 
-  def handle_info({ref, result}, %{task: %Task{ref: ref}} = state) do
+  defp handle_loop_info({ref, result}, %{task: %Task{ref: ref}} = state) do
     Process.demonitor(ref, [:flush])
 
     state =
@@ -811,7 +825,7 @@ defmodule Elia.Agent.Session do
     {:noreply, finish_turn(state)}
   end
 
-  def handle_info({:DOWN, ref, :process, _pid, reason}, %{task: %Task{ref: ref}} = state) do
+  defp handle_loop_info({:DOWN, ref, :process, _pid, reason}, %{task: %Task{ref: ref}} = state) do
     state =
       state
       |> close_dangling_tool_calls("The harness crashed while running this tool.")
@@ -821,7 +835,7 @@ defmodule Elia.Agent.Session do
     {:noreply, state}
   end
 
-  def handle_info(_msg, state), do: {:noreply, state}
+  defp handle_loop_info(_msg, state), do: {:noreply, state}
 
   # The loop derived what it reports from the state the session handed it when
   # the turn started (COMPACT-29), so it owns how far down the ladder the view

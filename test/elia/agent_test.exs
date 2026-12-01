@@ -1707,6 +1707,51 @@ defmodule Elia.AgentTest do
     assert %{model: "vendor/first"} = Agent.snapshot(id).settings.model
   end
 
+  # SESS-9: a loop message that arrives after its loop is gone is dropped —
+  # including the approval request, which carries the step's jail as a fourth
+  # element (ISOL-15) and would otherwise put a prompt on the page for a call
+  # nothing will run.
+  test "a late approval request from a loop that is gone is dropped", %{id: id} do
+    [{pid, _}] = Registry.lookup(Elia.Agent.Registry, id)
+    # SESS-9: `task: nil` is a session whose loop is not running.
+    assert %{task: nil} = :sys.get_state(pid)
+
+    call = %{id: "c1", name: "shell", input: %{"command" => "echo hi"}}
+    send(pid, {:loop_await_approval, self(), [{call, {:required, :always}}], false})
+
+    # SESS-9: nothing of it is taken — no status, no prompt, no jail kept.
+    refute_receive {:agent, ^id, {:status, :awaiting_approval}}, 300
+    refute_received {:agent, ^id, {:awaiting_jail, "c1", false}}
+
+    assert %{status: :idle, tool_status: %{}, awaiting_jail: %{}} = Agent.snapshot(id)
+  end
+
+  # SESS-15: a session that outlived the hot reload which added `:awaiting_jail`
+  # (DEPLOY-6 keeps it running) is upgraded before a loop message reads it, so a
+  # running turn does not take the session down with a `KeyError`.
+  test "a session whose state predates :awaiting_jail survives a tool status", %{id: id} do
+    [{pid, _}] = Registry.lookup(Elia.Agent.Registry, id)
+
+    # SESS-9: a loop message is only taken while a loop is running, so the state
+    # holds one — what this test is about is the field it lacks, not the loop.
+    loop = Task.async(fn -> Process.sleep(:infinity) end)
+    # `on_exit` runs in another process, so the task is killed rather than shut
+    # down through `Task.shutdown/2`, which its owner alone may call.
+    on_exit(fn -> Process.exit(loop.pid, :kill) end)
+
+    :sys.replace_state(pid, fn state ->
+      %{Map.delete(state, :awaiting_jail) | task: loop}
+    end)
+
+    send(pid, {:loop_tool_status, "c1", :running})
+
+    # The state was upgraded rather than read for the field it lacked, and the
+    # status the loop sent is taken (SESS-15, SESS-6).
+    assert_receive {:agent, ^id, {:tool_status, "c1", :running}}, 5000
+    assert %{tool_status: %{"c1" => :running}, awaiting_jail: %{}} = Agent.snapshot(id)
+    assert Process.alive?(pid)
+  end
+
   # SESS-15, SESS-41
   test "a session with state from before the one settings map existed is upgraded", %{id: id} do
     [{pid, _}] = Registry.lookup(Elia.Agent.Registry, id)
