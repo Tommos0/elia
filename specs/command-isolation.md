@@ -199,9 +199,15 @@ genuinely needs the rest of the machine (ISOL-16).
   chat's setting is involved: they run the merged trunk in the live tree, which
   needs write access there.
 - **ISOL-15** The tool context carries the jail decision, like `:workspace`
-  does, so the `shell` tool jails a call according to the chat
-  it runs in. A caller with no chat — the deploy (ISOL-14) — gets the default,
-  which is on.
+  does, so the `shell` tool jails a call according to the chat it runs in. The
+  decision is the chat's setting as the step reads it — read where the working
+  directory is read (WD-10) — so a switch the user flips while a turn is
+  running reaches the calls after it: the jailing itself, the approval they need
+  (ISOL-32) and the notice their result carries (ISOL-33) alike. The calls of
+  one step run at the same time and follow the setting it began with (LOOP-10),
+  a call that waited for the user among them, since that wait is inside its own
+  step. A caller with no chat — the deploy (ISOL-14) — gets the default, which
+  is on.
 
 ### A project's directories
 
@@ -318,9 +324,11 @@ is harmless.
 - **ISOL-19** Turning the jail off loosens what a command reaches and nothing
   else: with the jail off a command runs on the whole machine (ISOL-20), where
   jailed it reached its workspace and the toolchain (ISOL-13); approval is
-  unchanged (SHELL-1, APPR), the working directory and the workspace root are
-  unchanged (WD), no tool's approval changes (APPR-8, APPR-14), and turning it back on affects only
-  calls that come later — a command already running isn't killed.
+  unchanged — no tool's approval policy changes (SHELL-1, APPR-8, APPR-14), and
+  what the setting makes of a call asking for no jail is ISOL-32's business —
+  the working directory and the workspace root are unchanged (WD), and a change
+  affects only calls that come later: a command already running isn't killed,
+  and the next step's calls follow the setting it now stands at (ISOL-15).
 - **ISOL-20** A host can turn the jail off for every chat (`config :elia,
   Elia.Shell, jail: false`), which is what a machine without bubblewrap does.
   A chat's own setting can only turn it off, never force it on where the host

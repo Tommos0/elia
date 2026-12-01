@@ -254,6 +254,14 @@ defmodule Elia.Agent do
   def cwd(id), do: GenServer.call(Session.via(id), :cwd)
 
   @doc """
+  The chat's jail setting (ISOL-16) as it now stands. The loop reads it at the
+  start of every step, as it reads the working directory (WD-10), so a switch
+  the user flips while a turn is running reaches the calls after it (ISOL-15).
+  """
+  @spec jail(binary()) :: boolean()
+  def jail(id), do: GenServer.call(Session.via(id), :jail)
+
+  @doc """
   Changes the chat's working directory to the directory `path` names, absolute
   or relative to the current one, and returns it named relative to the workspace
   root — `.` for the root itself (WD-3). `nil` changes nothing and returns where

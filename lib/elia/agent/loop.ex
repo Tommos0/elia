@@ -117,8 +117,11 @@ defmodule Elia.Agent.Loop do
     tools = Map.new(Elia.Skills.tools(skills), &{&1.name, &1})
 
     # WD-10: the working directory every call of this step resolves against, read
-    # as a step reads it.
+    # as a step reads it, and ISOL-15: the chat's jail setting, read where the
+    # working directory is, so a switch the user flipped while this turn ran
+    # reaches the calls after it — the calls a step resumes with included.
     ctx = %{ctx | tool_ctx: Map.put(ctx.tool_ctx, :cwd, step_cwd(ctx))}
+    ctx = %{ctx | tool_ctx: Map.put(ctx.tool_ctx, :jail, step_jail(ctx))}
 
     # LOOP-10, LOOP-21, TIME-3: the calls run as a step's do — the ones the user
     # decides on first, then the questions, then the tools themselves.
@@ -313,9 +316,12 @@ defmodule Elia.Agent.Loop do
 
     # WD-10: the chat's working directory is read here, once per step, so a `cd`
     # applies from the next step and every call of this one — they run at the
-    # same time (LOOP-10) — resolves against the same directory. No session to
-    # ask (a test driving the loop) leaves the context's own `cwd` as it is.
+    # same time (LOOP-10) — resolves against the same directory. ISOL-15 is the
+    # same for the chat's jail setting, so a switch the user flips mid-turn
+    # reaches the next step's calls, where this step's keep what it began with.
+    # No session to ask (a test driving the loop) leaves these as they are.
     ctx = %{ctx | tool_ctx: Map.put(ctx.tool_ctx, :cwd, step_cwd(ctx))}
+    ctx = %{ctx | tool_ctx: Map.put(ctx.tool_ctx, :jail, step_jail(ctx))}
 
     # COMPACT-29: the request view is derived fresh every step, from the full
     # history and the chat's compaction state (COMPACT-2, COMPACT-3), and the
@@ -347,6 +353,12 @@ defmodule Elia.Agent.Loop do
   # `cwd` stays as it is.
   defp step_cwd(%{tool_ctx: %{session_id: nil}} = ctx), do: Map.get(ctx.tool_ctx, :cwd)
   defp step_cwd(ctx), do: Elia.Agent.cwd(ctx.tool_ctx.session_id)
+
+  # ISOL-15: the chat's jail setting, read from the chat as the working directory
+  # is (WD-10). Without a chat (a test driving the loop) the context's own
+  # `jail` stays as it is.
+  defp step_jail(%{tool_ctx: %{session_id: nil}} = ctx), do: Map.get(ctx.tool_ctx, :jail)
+  defp step_jail(ctx), do: Elia.Agent.jail(ctx.tool_ctx.session_id)
 
   # RETRY-1, LOOP-23, TIME-1 to TIME-3: the step's model call, measured. A
   # failure the provider marked transient (RETRY-6) is asked again after a wait,

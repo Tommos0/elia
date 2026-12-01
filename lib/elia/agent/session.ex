@@ -276,6 +276,10 @@ defmodule Elia.Agent.Session do
   # of every step, so a `cd` applies from the next one.
   defp dispatch(:cwd, _from, state), do: {:reply, cwd(state), state}
 
+  # ISOL-15, ISOL-16: the chat's jail setting, which the loop reads there too, so
+  # a switch the user flips while a turn is running reaches the calls after it.
+  defp dispatch(:jail, _from, state), do: {:reply, settings(state).jail, state}
+
   # WD-3, WD-4: `cd` sets the chat's working directory — or reports it, when it
   # names no path. WD-5 is the refusal, which changes nothing.
   defp dispatch({:set_cwd, path}, _from, state) when path in [nil, ""] do

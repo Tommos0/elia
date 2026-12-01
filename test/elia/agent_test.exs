@@ -2166,6 +2166,78 @@ defmodule Elia.AgentTest do
     end
   end
 
+  # ISOL-15, ISOL-19, ISOL-32: the jail a call follows is the chat's setting as
+  # the step reads it, so a switch the user flips while a turn is running reaches
+  # the calls after it — WD-10 is the same for the working directory.
+  test "a jail flipped mid-turn reaches the calls after it" do
+    if Elia.Shell.available?() do
+      # The suite runs unjailed (config/test.exs); here the host allows the jail,
+      # so the chat's own setting is what decides (ISOL-1, ISOL-16, ISOL-20).
+      previous = Application.get_env(:elia, Elia.Shell)
+      Application.put_env(:elia, Elia.Shell, Keyword.put(previous || [], :jail, true))
+      on_exit(fn -> Application.put_env(:elia, Elia.Shell, previous) end)
+
+      # A file outside the chat's workspace, which only an unjailed command
+      # reaches (ISOL-13).
+      base = Path.dirname(Elia.Workspace.root())
+      outside = Path.join(base, "elia-jail-flip-#{System.unique_integer([:positive])}.txt")
+      File.write!(outside, "outside the jail\n")
+      on_exit(fn -> File.rm!(outside) end)
+
+      id = Agent.new_id()
+      {:ok, pid} = Agent.ensure_started(id, auto_approve: ["shell"])
+      Agent.subscribe(id)
+      on_exit(fn -> DynamicSupervisor.terminate_child(Elia.Agent.Supervisor, pid) end)
+
+      # APPR-8, APPR-11: the tool is auto-approved before the turn, so what stops
+      # `c1` is its own request (ISOL-32) and not the chat's set.
+      FakeLLM.push(
+        FakeLLM.assistant([
+          FakeLLM.tool_call("c1", "shell", %{"command" => "echo one", "jail" => false})
+        ])
+      )
+
+      FakeLLM.push(
+        FakeLLM.assistant([
+          FakeLLM.tool_call("c2", "shell", %{"command" => "echo two", "jail" => false}),
+          FakeLLM.tool_call("c3", "shell", %{"command" => "cat \"#{outside}\""})
+        ])
+      )
+
+      FakeLLM.push(FakeLLM.assistant([Message.text("Ran them.")]))
+
+      :ok = Agent.send_message(id, "run them")
+
+      # ISOL-32: the chat's jail is on, so a call asking for no jail is the
+      # user's to allow, auto-approved or not.
+      await_status(id, :awaiting_approval)
+      assert_receive {:agent, ^id, {:tool_status, "c1", :awaiting_approval}}, 5000
+
+      # ISOL-15: the user turns the chat's jail off while the turn runs.
+      :ok = Agent.set_jail(id, false)
+      :ok = Agent.approve(id, "c1")
+
+      # The step after the switch follows it, so `c2` — the same request — asks
+      # for nothing the setting was not giving and the chat's set covers it
+      # (APPR-8); were the jail frozen at the turn's start, the turn would still
+      # be waiting here. ISOL-13: `c3` is a plain call, and it reads a file
+      # outside the workspace, which only an unjailed command reaches.
+      await_status(id, :idle)
+      refute_received {:agent, ^id, {:tool_status, "c2", :awaiting_approval}}
+
+      [_, second, third] = FakeLLM.requests()
+
+      # ISOL-15: `c1` is the step's own call, and that step — which put it to the
+      # user — began with the jail on, so ISOL-33 gives its result the notice
+      # then.
+      assert tool_result(second, "c1") =~ "[jail: off at this call's request]"
+      assert tool_result(second, "c1") =~ "one\n"
+
+      assert tool_result(third, "c2") =~ "two\n"
+      assert tool_result(third, "c3") =~ "outside the jail"
+    end
+  end
+
   # The result of the `call_id` tool call in what the model was sent.
   defp tool_result(request, call_id) do
     request.messages
