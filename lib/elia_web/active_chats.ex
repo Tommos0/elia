@@ -113,7 +113,7 @@ defmodule EliaWeb.ActiveChats do
   defp handle_info({:chat_terminal, _id, _running?}, socket), do: {:cont, refresh(socket)}
 
   # ISOL-41, UI-115: a chat's jail was turned off or on, so its row shows the
-  # mark or drops it; the rows read the setting themselves.
+  # mark or drops it; the rows are built with the setting again.
   defp handle_info({:chat_jail, _id, _on?}, socket), do: {:cont, refresh(socket)}
 
   defp handle_info(_message, socket), do: {:cont, socket}

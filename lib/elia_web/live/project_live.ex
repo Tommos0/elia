@@ -175,7 +175,7 @@ defmodule EliaWeb.ProjectLive do
   end
 
   # ISOL-41, UI-115: a chat's jail was turned off or on, so the rows that draw
-  # it show the mark or drop it; the rows read the setting themselves.
+  # it show the mark or drop it; the rows are built with the setting again.
   def handle_info({:chat_jail, _id, _on?}, socket), do: {:noreply, refresh(socket)}
 
   def handle_info(:tick, socket), do: {:noreply, assign(socket, now: DateTime.utc_now())}

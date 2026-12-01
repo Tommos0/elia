@@ -121,8 +121,16 @@ defmodule Elia.PreviewTest do
       assert Preview.seed() == :ok
 
       assert Elia.Store.load_jail(id) == false
-      assert Enum.any?(Elia.Store.list(1000), &(&1.id == id))
-      assert Preview.sample_id() in Enum.map(Elia.Store.list(1000), & &1.id)
+
+      # The list is newest first (STORE-12), so a chat saved earlier comes
+      # later in it: this one is below the sub-tasks' parent (PREVIEW-18) and
+      # below the sample chat, which stays the newest (PREVIEW-10).
+      listed = Enum.map(Elia.Store.list(1000), & &1.id)
+      mine = Enum.find_index(listed, &(&1 == id))
+
+      assert mine != nil
+      assert mine > Enum.find_index(listed, &(&1 == Preview.sample_id()))
+      assert mine > Enum.find_index(listed, &(&1 == Preview.subtasks_id()))
     end
   end
 

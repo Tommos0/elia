@@ -443,6 +443,13 @@ defmodule EliaWeb.ActiveChatsTest do
 
       assert has_element?(view, "#active-chat-#{unjailed}")
       refute has_element?(view, "#active-chats-jail-#{unjailed}")
+
+      # ACTIVE-14: it gains the mark the same way, from the setting turned back
+      # off.
+      :ok = Store.save(unjailed, [], title: "Not jailed", jail: false)
+      announce_jail(unjailed, false)
+
+      assert has_element?(view, "#active-chats-jail-#{unjailed}[data-jail='off']")
     end)
   end
 

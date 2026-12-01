@@ -58,7 +58,7 @@ defmodule EliaWeb.DashboardLive do
   def handle_info({:chat_terminal, _id, _running?}, socket), do: {:noreply, refresh(socket)}
 
   # ISOL-41, UI-115: a chat's jail was turned off or on, so the rows that draw
-  # it show the mark or drop it; the rows read the setting themselves.
+  # it show the mark or drop it; the rows are built with the setting again.
   def handle_info({:chat_jail, _id, _on?}, socket), do: {:noreply, refresh(socket)}
 
   def handle_info(:stats, socket), do: {:noreply, update_stats(socket, sample())}

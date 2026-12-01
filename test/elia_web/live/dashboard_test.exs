@@ -84,20 +84,30 @@ defmodule EliaWeb.DashboardTest do
       assert has_element?(view, "#recent-#{unjailed}")
       refute has_element?(view, "#recent-jail-#{unjailed}")
       refute has_element?(view, "#continue-jail")
+
+      # DASH-16: the rows gain the mark the same way, from the setting turned
+      # back off — the "Continue" card's chat, a "Needs attention" row and a
+      # "Recent chats" row.
+      :ok = Store.save(unjailed, [Message.user("jail off")], jail: false)
+      announce_jail(unjailed, false)
+
+      assert has_element?(view, "#recent-jail-#{unjailed}[data-jail='off']")
+      assert has_element?(view, "#attention-jail-#{unjailed}[data-jail='off']")
+      assert has_element?(view, "#continue-jail[data-jail='off']")
     end)
   end
 
   # A saved chat with one message, so it has a title (STORE-7).
-  # ISOL-41: a chat's jail setting changed, as the session announces it on the
-  # agent activity topic after it saves the setting.
-  defp announce_jail(id, on?) do
-    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
-  end
-
   defp saved_chat(text \\ "where I left off") do
     id = Agent.new_id()
     :ok = Store.save(id, [Message.user(text)])
     id
+  end
+
+  # ISOL-41: a chat's jail setting changed, as the session announces it on the
+  # agent activity topic after it saves the setting.
+  defp announce_jail(id, on?) do
+    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
   end
 
   # A sub-task chat (STORE-16).

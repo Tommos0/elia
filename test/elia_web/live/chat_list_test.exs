@@ -302,6 +302,24 @@ defmodule EliaWeb.ChatListTest do
     end)
   end
 
+  # UI-115, UI-92: the unjailed mark is drawn with the row wherever the list is,
+  # so the drawer every other page opens carries it under its own ids too.
+  test "the drawer's rows carry the unjailed mark", %{conn: conn} do
+    with_empty_store(fn ->
+      unjailed = save_chat(jail: false)
+      jailed = save_chat([])
+
+      {:ok, view, _html} = live(conn, ~p"/sessions")
+
+      # UI-92: this page keeps no list of its own, so the drawer's copy reads
+      # its chats as the drawer opens, and the mark comes with them.
+      view |> element("#chats-toggle") |> render_click()
+
+      assert has_element?(view, "#chats-drawer #drawer-chat-jail-#{unjailed}[data-jail='off']")
+      refute has_element?(view, "#chats-drawer #drawer-chat-jail-#{jailed}")
+    end)
+  end
+
   # UI-105, UI-92: the row is drawn with the list wherever the list is, so the
   # drawer every other page opens carries it — under its own ids, and driving
   # the one list.
@@ -579,6 +597,13 @@ defmodule EliaWeb.ChatListTest do
   end
 
   # N chats, oldest first, so the list's pages can be named (STORE-12 order).
+  # A saved chat with a title, so it is listed (STORE-7, STORE-12).
+  defp save_chat(opts) do
+    id = Agent.new_id()
+    :ok = Elia.Store.save(id, [Message.user("where I left off")], opts)
+    id
+  end
+
   defp save_chats(n) do
     for _ <- 1..n do
       id = Agent.new_id()

@@ -78,20 +78,32 @@ defmodule EliaWeb.ProjectLiveTest do
 
     assert has_element?(view, "#project-chat-#{unjailed}")
     refute has_element?(view, "#project-chat-jail-#{unjailed}")
+
+    # PROJ-64: it gains the mark the same way, from the setting turned back off.
+    :ok =
+      Elia.Store.save(unjailed, [Message.user("hi")],
+        project: project.id,
+        title: "Not jailed",
+        jail: false
+      )
+
+    announce_jail(unjailed, false)
+
+    assert has_element?(view, "#project-chat-jail-#{unjailed}[data-jail='off']")
   end
 
   # One saved chat in a project (STORE-6), removed when the test ends.
-  # ISOL-41: a chat's jail setting changed, as the session announces it on the
-  # agent activity topic after it saves the setting.
-  defp announce_jail(id, on?) do
-    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
-  end
-
   defp save_chat(project, opts) do
     id = Agent.new_id()
     on_exit(fn -> Elia.Store.delete(id) end)
     :ok = Elia.Store.save(id, [Message.user("hi")], Keyword.merge([project: project], opts))
     id
+  end
+
+  # ISOL-41: a chat's jail setting changed, as the session announces it on the
+  # agent activity topic after it saves the setting.
+  defp announce_jail(id, on?) do
+    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
   end
 
   # PROJ-51, PROJ-52: the project the id names — its name, its folder and its

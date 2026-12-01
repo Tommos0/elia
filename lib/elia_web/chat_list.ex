@@ -348,9 +348,10 @@ defmodule EliaWeb.ChatList do
   end
 
   # ISOL-41, UI-115: a chat's jail was turned off or on, so its row shows the
-  # mark or drops it. The row reads the setting from the store (STORE-26), so
-  # the list is read again — as it is for a status change — where a list is on
-  # screen, and a page that shows none pays nothing (UI-92).
+  # mark or drops it. The list's own state holds the setting, read with it from
+  # the store (STORE-26), so the list is read again — as it is for a status
+  # change — where a list is on screen, and a page that shows none pays nothing
+  # (UI-92).
   defp handle_info({:chat_jail, _id, _on?}, socket) do
     {:cont, if(listed?(socket), do: refresh(socket), else: socket)}
   end
@@ -476,8 +477,19 @@ defmodule EliaWeb.ChatList do
   same state (UI-91).
   """
   def chat_list(assigns) do
+    # ISOL-41, UI-115: :jails is here with :terminals — the keys a row reads for
+    # a mark of its own — because a key this list does not name never reaches
+    # the rows, and the mark would be drawn for no chat at all.
     statuses =
-      Map.take(assigns.state, [:awaiting, :input, :paused, :running, :interrupted, :terminals])
+      Map.take(assigns.state, [
+        :awaiting,
+        :input,
+        :paused,
+        :running,
+        :interrupted,
+        :terminals,
+        :jails
+      ])
 
     assigns =
       assign(assigns,
@@ -654,11 +666,7 @@ defmodule EliaWeb.ChatList do
         worktree: Elia.Worktrees.exists?(assigns.chat.id),
         # EAPI-14, EAPI-17: whether the operator started this chat, so its row
         # says so — the one thing that tells it from a chat the user began.
-        api: api_started?(assigns.chat),
-        # ISOL-41, UI-115: whether the chat's jail is off, so its row says so —
-        # the setting the chat carries, from the store's cheap read (STORE-26),
-        # as the marker above it is.
-        jail: Elia.Store.load_jail(assigns.chat.id) == false
+        api: api_started?(assigns.chat)
       )
 
     ~H"""

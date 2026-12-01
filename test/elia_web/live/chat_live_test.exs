@@ -1703,6 +1703,12 @@ defmodule EliaWeb.ChatLiveTest do
 
       assert has_element?(view, "#chat-row-#{unjailed}")
       refute has_element?(view, "#chat-jail-#{unjailed}")
+
+      # UI-115: it gains the mark the same way, from the setting turned back off.
+      :ok = Elia.Store.save(unjailed, [Message.user("where I left off")], jail: false)
+      announce_jail(unjailed, false)
+
+      assert has_element?(view, "#chat-jail-#{unjailed}[data-jail='off']")
     end)
   end
 
@@ -1759,16 +1765,16 @@ defmodule EliaWeb.ChatLiveTest do
   end
 
   # A chat `/` can resume: saved with one message, so it has a title (STORE-7).
-  # ISOL-41: a chat's jail setting changed, as the session announces it on the
-  # agent activity topic after it saves the setting.
-  defp announce_jail(id, on?) do
-    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
-  end
-
   defp saved_chat do
     id = Agent.new_id()
     :ok = Elia.Store.save(id, [Message.user("where I left off")])
     id
+  end
+
+  # ISOL-41: a chat's jail setting changed, as the session announces it on the
+  # agent activity topic after it saves the setting.
+  defp announce_jail(id, on?) do
+    Phoenix.PubSub.broadcast(Elia.PubSub, Elia.Agent.activity_topic(), {:chat_jail, id, on?})
   end
 
   # A sub-task chat started after it (STORE-16, UI-77).
