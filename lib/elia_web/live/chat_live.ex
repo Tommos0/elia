@@ -88,6 +88,9 @@ defmodule EliaWeb.ChatLive do
         links: FileLinks.context(project, id),
         status: snapshot.status,
         tool_status: snapshot.tool_status,
+        # SESS-7, ISOL-17: the jail each call the user is deciding on will run
+        # under, so a page connecting while one waits draws its prompt right.
+        awaiting_jail: snapshot.awaiting_jail,
         last_usage: snapshot.last_usage,
         show_context: false,
         # SESS-7: the chat's per-chat settings are one field.
@@ -1582,10 +1585,30 @@ defmodule EliaWeb.ChatLive do
     "flex items-center gap-1.5 rounded-xl border border-base-300 bg-base-200/60 px-2.5 py-1 text-xs text-base-content/80 transition hover:border-base-content/20 hover:text-base-content"
   end
 
-  # UI-69, UI-101, ISOL-17, ISOL-31: a prompt says the command runs unjailed when
-  # the chat's jail is off, and when that call asked for no jail itself.
+  # ISOL-17, ISOL-31, UI-69, UI-101: a prompt says the command runs unjailed
+  # exactly when that call will run unjailed — the jail its step carried, which
+  # the session sent with it (SESS-6) — so a switch flipped while the call waits
+  # changes what the chat's next calls do, not what this prompt says. A call
+  # whose jail the session never said falls back to the chat's setting, as does a
+  # call that asked for no jail itself.
   defp unjailed?(item, jail) do
-    not jail or Map.get(Map.get(item, :input) || %{}, "jail") == false
+    # The call's own jail is its step's, where the session said it (SESS-6); the
+    # chat's setting of the moment is what is left when nothing did — a card
+    # built from a chat saved before this, or one whose call the user is not
+    # deciding on.
+    step_jail = Map.get(item, :jail)
+    step_jail = if is_boolean(step_jail), do: step_jail, else: jail
+
+    not step_jail or Map.get(Map.get(item, :input) || %{}, "jail") == false
+  end
+
+  # ISOL-17: the jail a call will run under, put on its item where the session
+  # has said it, so an item the clock or a rebuild sends again keeps the mark.
+  defp with_call_jail(socket, call_id, call) do
+    case Map.fetch(socket.assigns.awaiting_jail, call_id) do
+      {:ok, jail} -> Map.put(call, :jail, jail)
+      :error -> call
+    end
   end
 
   attr :item, :map, required: true
@@ -2716,6 +2739,18 @@ defmodule EliaWeb.ChatLive do
     |> insert_message(message, index, status)
   end
 
+  # SESS-6, ISOL-15, ISOL-17: the jail a call the user is deciding on will run
+  # under — its step's, sent with the calls put to them. The call keeps it, so
+  # its prompt says the same however it is drawn.
+  defp apply_event({:awaiting_jail, call_id, jail}, socket) do
+    socket = assign(socket, awaiting_jail: Map.put(socket.assigns.awaiting_jail, call_id, jail))
+
+    case socket.assigns.calls do
+      %{^call_id => call} -> put_call(socket, Map.put(call, :jail, jail))
+      _ -> socket
+    end
+  end
+
   # CSET-8, UI-67, SESS-41: the chat's per-chat settings have one event, and this
   # page shows two things of them — the model, in its settings link, and the jail
   # warning beside it (CSET-9). What a selection change redraws and nothing else
@@ -2807,8 +2842,11 @@ defmodule EliaWeb.ChatLive do
       |> track_activity(call_id, status)
 
     case socket.assigns.calls do
-      %{^call_id => call} -> put_call(socket, %{call | status: status})
-      _ -> socket
+      %{^call_id => call} ->
+        put_call(socket, with_call_jail(socket, call_id, %{call | status: status}))
+
+      _ ->
+        socket
     end
   end
 
@@ -3164,6 +3202,9 @@ defmodule EliaWeb.ChatLive do
               index: index,
               result_index: nil,
               status: Map.get(socket.assigns.tool_status, call.id, :pending),
+              # ISOL-17: this call's own jail, where the session has said it —
+              # its prompt reads that rather than the setting of the moment.
+              jail: Map.get(socket.assigns.awaiting_jail, call.id),
               output: nil,
               is_error: false,
               snapshot: nil,

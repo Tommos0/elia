@@ -37,7 +37,9 @@ the chat changed again and a later shutdown saved nothing.
 - **SESS-6** Events are broadcast on `Elia.Agent.topic(id)` as
   `{:agent, id, event}`, where event is one of `{:message, m}`,
   `{:delta, :text | :reasoning, text}`, `{:notice, text}`, `{:status, s}`,
-  `{:tool_status, call_id, s}`, `{:error, text}` (a stop, whose transcript
+  `{:tool_status, call_id, s}`, `{:awaiting_jail, call_id, jail}` (the jail the
+  call the user is deciding on will run under, ISOL-15, ISOL-17),
+  `{:error, text}` (a stop, whose transcript
   message is STOP-1's, SESS-38), `{:reset, messages}`,
   `{:compaction, state}` (the chat's compaction state changed, COMPACT-24),
   `{:settings, settings}` (one of the chat's per-chat settings changed, SESS-41;
@@ -47,7 +49,9 @@ the chat changed again and a later shutdown saved nothing.
   `{:paused, message}` (the turn paused at a limit, SESS-27),
   `{:retry, info}` (a failed model call is being retried, SESS-39, RETRY-3).
 - **SESS-7** `snapshot/1` returns the id, messages, status, per-call tool
-  status, the chat's per-chat settings as one map (`settings`, SESS-41) whose
+  status, the jail each call the user is deciding on will run under
+  (`awaiting_jail`, a map from call id to boolean, ISOL-15, ISOL-17),
+  the chat's per-chat settings as one map (`settings`, SESS-41) whose
   `model` is its selection (`nil` if none yet, MODEL-1), whose `auto_approve` is
   its auto-approved tool names (a sorted list, APPR-8), whose `jail` is its jail
   setting (ISOL-16), whose `limits` are its turn limits (SESS-31, LIMIT-1) and

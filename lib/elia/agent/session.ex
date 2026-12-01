@@ -14,6 +14,8 @@ defmodule Elia.Agent.Session do
 
   Events: `{:message, message}`, `{:delta, :text | :reasoning, text}`,
   `{:notice, text}`, `{:status, status}`, `{:tool_status, call_id, status}`,
+  `{:awaiting_jail, call_id, jail}` (the jail a call the user is deciding on
+  will run under, ISOL-15, ISOL-17),
   `{:usage, usage}`, `{:compaction, state}`, `{:retry, info}` (a failed model
   call is being retried, RETRY-3), `{:error, text}` (a stop, whose
   transcript message is STOP-1's, STOP-4),
@@ -97,6 +99,11 @@ defmodule Elia.Agent.Session do
     },
     # call_id => :awaiting_approval | :awaiting_input | :answered | :running | :done
     tool_status: %{},
+    # ISOL-15, ISOL-17: call_id => whether the call the user is deciding on will
+    # run jailed — the step's own jail, which the loop sends with the calls it
+    # puts to them. The entry goes when the call leaves the decision behind, so
+    # the map holds the calls waiting then and nothing else.
+    awaiting_jail: %{},
     # Provider-reported usage of the last completed model request (CTX-6).
     last_usage: nil,
     approval: nil,
@@ -130,6 +137,7 @@ defmodule Elia.Agent.Session do
   # state from before it is upgraded rather than read for a field it lacks.
   @state_fields [
     :settings,
+    :awaiting_jail,
     :task_meta,
     :api_marker,
     :project,
@@ -315,6 +323,7 @@ defmodule Elia.Agent.Session do
         :messages,
         :status,
         :tool_status,
+        :awaiting_jail,
         :last_usage,
         :project,
         :compaction,
@@ -701,13 +710,22 @@ defmodule Elia.Agent.Session do
     {:noreply, state}
   end
 
-  def handle_info({:loop_await_approval, pid, calls}, state) do
+  def handle_info({:loop_await_approval, pid, calls, jail}, state) do
     # APPR-8: calls for auto-approved tools skip the user. APPR-19: a call the
     # loop marked `{:required, :always}` is never one of them.
     decisions =
       Map.new(calls, fn {call, approval} ->
         skips? = auto_approved?(state, call.name) and approval != {:required, :always}
         {call.id, if(skips?, do: :approve, else: :pending)}
+      end)
+
+    # ISOL-15, ISOL-17: the jail these calls will run under is the step's, and
+    # the page says on their prompt what that jail is — sent before the status
+    # that draws the prompt, so a page rendering it already holds it.
+    state =
+      Enum.reduce(decisions, state, fn
+        {id, :pending}, state -> put_awaiting_jail(state, id, jail)
+        {_id, :approve}, state -> state
       end)
 
     state =
@@ -2170,7 +2188,22 @@ defmodule Elia.Agent.Session do
 
   defp put_tool_status(state, call_id, status) do
     broadcast(state, {:tool_status, call_id, status})
+
+    # ISOL-17: only a call the user is deciding on has a jail to say — once it
+    # runs, its prompt is gone and the entry with it.
+    state =
+      if status == :awaiting_approval,
+        do: state,
+        else: %{state | awaiting_jail: Map.delete(state.awaiting_jail, call_id)}
+
     put_in(state.tool_status[call_id], status)
+  end
+
+  # ISOL-15, ISOL-17: the jail a call the user is deciding on will run under,
+  # broadcast with its status so the prompt can say it (SESS-6).
+  defp put_awaiting_jail(state, call_id, jail) do
+    broadcast(state, {:awaiting_jail, call_id, jail})
+    put_in(state.awaiting_jail[call_id], jail)
   end
 
   defp broadcast(state, event) do

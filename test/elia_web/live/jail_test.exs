@@ -230,6 +230,75 @@ defmodule EliaWeb.JailTest do
     refute has_element?(view, "#unjailed-c1")
   end
 
+  # ISOL-17, ISOL-15: a prompt says the jail its call will run under, not the
+  # chat's setting of the moment, so a switch flipped while the call waits — and
+  # the transcript drawn again afterwards — leaves the prompt saying what that
+  # call does. This is the direction that matters: the call runs unjailed, so a
+  # prompt that lost the mark would have the user allow it blind.
+  test "a prompt open when the jail is turned on keeps saying the command runs unjailed",
+       %{conn: conn, id: id} do
+    FakeLLM.push(FakeLLM.assistant([FakeLLM.tool_call("c1", "shell", %{"command" => "echo hi"})]))
+
+    FakeLLM.push(FakeLLM.assistant([Message.text("Done.")]))
+
+    # APPR-14: a new chat auto-approves every tool, so this chat waits for the
+    # user.
+    {:ok, _pid} = Agent.ensure_started(id, auto_approve: [])
+    :ok = Agent.set_jail(id, false)
+
+    {:ok, view, _html} = live(conn, ~p"/c/#{id}")
+    Agent.subscribe(id)
+
+    view |> form("#chat-form", chat: %{text: "go"}) |> render_submit()
+    assert_receive {:agent, ^id, {:status, :awaiting_approval}}, 5000
+
+    # The step began with the jail off, so the command will run unjailed.
+    assert has_element?(view, "#unjailed-c1", "unjailed")
+
+    # The user turns the chat's jail back on while the call waits (SESS-30), and
+    # the transcript is drawn again — the Focus toggle rebuilds it (UI-60, UI-61),
+    # as a reconnect or the clock's refresh of an item would (SESS-7, MSGAT-6).
+    :ok = Agent.set_jail(id, true)
+    assert %{settings: %{jail: true}} = Agent.snapshot(id)
+
+    render(view)
+    view |> element("#view-toggle") |> render_click()
+    view |> element("#view-toggle") |> render_click()
+
+    # ISOL-17: the prompt still says what that call will do, which has not
+    # changed — the chat's next calls are the ones the switch reached (ISOL-15).
+    assert has_element?(view, "#unjailed-c1", "unjailed")
+  end
+
+  # ISOL-17, SESS-7: a page that connects while a call waits draws the same
+  # prompt, from the snapshot rather than from the chat's setting.
+  test "a page opened while a call waits says the jail that call will run under", %{
+    conn: conn,
+    id: id
+  } do
+    FakeLLM.push(FakeLLM.assistant([FakeLLM.tool_call("c1", "shell", %{"command" => "echo hi"})]))
+
+    FakeLLM.push(FakeLLM.assistant([Message.text("Done.")]))
+
+    {:ok, _pid} = Agent.ensure_started(id, auto_approve: [])
+    :ok = Agent.set_jail(id, false)
+
+    {:ok, first, _html} = live(conn, ~p"/c/#{id}")
+    Agent.subscribe(id)
+
+    first |> form("#chat-form", chat: %{text: "go"}) |> render_submit()
+    assert_receive {:agent, ^id, {:status, :awaiting_approval}}, 5000
+
+    # The call waits with the jail off; the chat's setting is turned back on and
+    # another page is opened, which reads the snapshot (SESS-7).
+    :ok = Agent.set_jail(id, true)
+
+    {:ok, second, _html} = live(conn, ~p"/c/#{id}")
+
+    assert has_element?(second, "#approve-c1")
+    assert has_element?(second, "#unjailed-c1", "unjailed")
+  end
+
   # UI-69: a jailed chat's prompt doesn't mention it.
   test "a jailed chat's approval prompt doesn't say unjailed", %{conn: conn, id: id} do
     FakeLLM.push(FakeLLM.assistant([FakeLLM.tool_call("c1", "shell", %{"command" => "echo hi"})]))

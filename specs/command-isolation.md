@@ -315,9 +315,15 @@ is harmless.
   broadcast when it changes (SESS-30), so it survives a restart, and the user
   turns it off and on for one chat from that chat's settings page (UI-67,
   CSET-5).
-- **ISOL-17** While a chat's jail is off, each approval prompt in that chat says
-  the command runs unjailed (UI-69), so the state is visible at the moment it
-  matters.
+- **ISOL-17** An approval prompt says the command runs unjailed exactly when
+  the call it asks about will run unjailed: the jail that call's step carries
+  (ISOL-15), or no jail at all where the call asked for one itself (ISOL-31,
+  UI-101). It is that call's own jail and not the chat's setting of the moment,
+  so the state is visible at the moment it matters and reads the same however
+  the prompt is drawn — a redraw, a page opened again, the clock's own refresh
+  of an item (MSGAT-6) — and a switch flipped while a call waits changes what
+  the chat's next calls do (ISOL-15), not what its prompt says. The chat page's
+  own note beside the composer keeps saying the chat's setting (CSET-9).
 - **ISOL-18** The setting belongs to one chat. A sub-task starts with a copy of
   its parent's setting when it is spawned (SUBTASK-30) and its own from then on:
   changing either chat afterwards never affects the other.
@@ -560,8 +566,10 @@ lock, and `Elia.Deploy`'s worktree administration.
 - `test/elia/agent_test.exs` (a `shell` call of a chat in a project that names a
   directory reading a file in it and not one the project does not name, which is
   the whole way from the session's loop opts into the tool context and so into
-  the jail — ISOL-15, ISOL-34), and `test/elia/terminal_test.exs` (a terminal
-  session's jail holding the same directories — TERM-7, TERM-9, ISOL-34).
+  the jail — ISOL-15, ISOL-34 — and a jail the user flips mid-turn reaching the
+  next step's calls and not the one that waited — ISOL-15, ISOL-19), and
+  `test/elia/terminal_test.exs` (a terminal session's jail holding the same
+  directories — TERM-7, TERM-9, ISOL-34).
 - No test: ISOL-34's folder-skill clause — a script tool takes `ctx[:jail_dirs]`
   from the same tool context the test above proves carries it, and hands it to
   the same `Elia.Shell.run/2` the isolation tests drive directly, so a test would
@@ -588,9 +596,10 @@ lock, and `Elia.Deploy`'s worktree administration.
 - `test/elia/auto_approve_test.exs` (a call that asks for no jail waiting for
   the user's own decision where its tool is auto-approved, and one there is no
   jail to turn off for going through unasked — ISOL-32).
-- `test/elia_web/live/jail_test.exs` (the switch, the prompts it changes, and
-  the chat that owns the setting — ISOL-16, ISOL-17, ISOL-19, ISOL-20, UI-67 to
-  UI-69).
+- `test/elia_web/live/jail_test.exs` (the switch, the prompts it changes — each
+  naming the jail its own call will run under, through a redraw and on a page
+  opened while the call waits — and the chat that owns the setting — ISOL-15 to
+  ISOL-17, ISOL-19, ISOL-20, ISOL-31, UI-67 to UI-69, UI-101).
 - No test: ISOL-11 — that the jail leaves the network alone is read from the
   profile's own argv (ISOL-13), which no test asserts.
 

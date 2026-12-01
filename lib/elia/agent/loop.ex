@@ -826,7 +826,9 @@ defmodule Elia.Agent.Loop do
   defp await_approval(_ctx, []), do: {%{}, 0}
 
   defp await_approval(ctx, calls) do
-    send(ctx.session, {:loop_await_approval, self(), calls})
+    # ISOL-15, ISOL-17: the step's jail goes with the calls, so the prompt the
+    # user decides on says the jail they will run under.
+    send(ctx.session, {:loop_await_approval, self(), calls, ctx.tool_ctx[:jail]})
     started = now_ms()
 
     receive do
