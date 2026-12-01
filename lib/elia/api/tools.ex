@@ -74,9 +74,9 @@ defmodule Elia.Api.Tools do
 
     Keep the reply to a few sentences: the caller hears it spoken. Say which chat \
     you started and what it is doing, or what it is waiting for — the chat's id and \
-    a line, and nothing more. Never repeat the task you gave the chat or the chat's \
-    own words, and leave out the reasons and the detail: a longer explanation or a \
-    report only when the caller asks for one.
+    a line, and nothing more. Never repeat the task you gave the chat, and leave out \
+    the reasons and the detail: a longer explanation or a report only when the \
+    caller asks for one.
     """
   end
 
