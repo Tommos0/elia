@@ -157,7 +157,7 @@ defmodule EliaWeb.ChatList do
       paused: Elia.Agent.paused(),
       running: Elia.Agent.running(),
       terminals: Elia.Terminal.running_ids(),
-      jails: for(chat <- chats, Elia.Store.load_jail(chat.id) == false, do: chat.id)
+      jails: unjailed_ids(chats)
     )
   end
 
@@ -299,7 +299,10 @@ defmodule EliaWeb.ChatList do
   defp handle_event(_event, _params, socket), do: {:cont, socket}
 
   # UI-4, UI-84, UI-85: the listed chats, re-read at a page size, with the
-  # interrupted markers that go with them (UI-72, STORE-31).
+  # interrupted markers that go with them (UI-72, STORE-31) — and, since this
+  # reads the chats in as `refresh/1` does, the unjailed mark with them (ISOL-41,
+  # UI-115): a mark worked out from the listed chats has to be worked out again
+  # wherever that list is built, or the page it draws is a page without it.
   defp assign_limit(socket, limit) do
     {chats, more_chats} = list_chats(limit, socket.assigns.chat_list.open_project)
 
@@ -307,7 +310,8 @@ defmodule EliaWeb.ChatList do
       limit: limit,
       chats: chats,
       more_chats: more_chats,
-      interrupted: interrupted_ids(chats)
+      interrupted: interrupted_ids(chats),
+      jails: unjailed_ids(chats)
     )
   end
 
@@ -424,6 +428,12 @@ defmodule EliaWeb.ChatList do
   # UI-72, STORE-31: the chats whose saved turn a restart cut short, so the list
   # is right on first render and every page shows the same.
   defp interrupted_ids(chats), do: for(%{interrupted: true} = chat <- chats, do: chat.id)
+
+  # ISOL-41, UI-115: the listed chats whose jail is off (STORE-26), for the mark
+  # their rows draw — over the chats a list holds, not the whole store, because
+  # it is the rows this list draws that are marked.
+  defp unjailed_ids(chats),
+    do: for(chat <- chats, Elia.Store.load_jail(chat.id) == false, do: chat.id)
 
   # PROJ-28: the project the interface has open — this page's chat's own project
   # (PROJ-9) when the page is about a chat, and the stored default (PROJ-8)

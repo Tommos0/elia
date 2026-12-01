@@ -271,7 +271,10 @@ scrolled up within it was pulled back to the end by the content arriving next.
   the list is on screen gains or loses the mark without a reload. Every list
   that draws a chat's row draws the mark with it: the sidebar and the drawer
   (UI-4, UI-92), the header's active chats (ACTIVE-14), the dashboard's rows
-  (DASH-16) and a project's chats (PROJ-64).
+  (DASH-16) and a project's chats (PROJ-64). A chat a list reads in at a page
+  size — "Load more chats" (UI-84) or the size the tab remembers (UI-85) —
+  carries the mark with it, as a chat the list drew at first render does, since
+  a list is marked from the chats it holds.
 
 - **UI-112** A chat whose sub-tasks the list holds draws them behind a dropdown
   under its own row (`#chat-subtasks-<id>`), collapsed whenever the list is

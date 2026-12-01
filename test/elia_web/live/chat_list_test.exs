@@ -320,6 +320,48 @@ defmodule EliaWeb.ChatListTest do
     end)
   end
 
+  # UI-115, UI-84: a chat Read in by "Load more chats" is marked like any other,
+  # so a page the list reads at a page size (UI-85) does not list a chat whose
+  # jail is off as though it were jailed. The mark is worked out from the chats a
+  # list holds, so it is worked out again wherever that list is built.
+  test "Load more chats reads the unjailed mark in with the chats", %{conn: conn} do
+    with_empty_store(fn ->
+      # 31 chats, so the oldest is the first of the second page; it is also the
+      # one whose jail is off (STORE-12 order).
+      ids = save_chats(31)
+      oldest = hd(ids)
+      newest = List.last(ids)
+      :ok = Elia.Store.save(oldest, [Message.user("where I left off")], jail: false)
+
+      {:ok, view, _html} = live(conn, ~p"/c/#{newest}")
+      refute has_element?(view, "#chat-jail-#{oldest}")
+
+      view |> element("#load-more-chats") |> render_click()
+
+      assert has_element?(view, "#chat-link-#{oldest}")
+      assert has_element?(view, "#chat-jail-#{oldest}[data-jail='off']")
+    end)
+  end
+
+  # UI-115, UI-85: the same is true of the page size the tab remembers, which
+  # reads the list in without a status event to set it right.
+  test "the remembered page size reads the unjailed mark in too", %{conn: conn} do
+    with_empty_store(fn ->
+      ids = save_chats(31)
+      oldest = hd(ids)
+      newest = List.last(ids)
+      :ok = Elia.Store.save(oldest, [Message.user("where I left off")], jail: false)
+
+      {:ok, view, _html} = live(conn, ~p"/c/#{newest}")
+      refute has_element?(view, "#chat-jail-#{oldest}")
+
+      render_hook(view, "chat_page", %{"limit" => 60})
+
+      assert has_element?(view, "#chat-link-#{oldest}")
+      assert has_element?(view, "#chat-jail-#{oldest}[data-jail='off']")
+    end)
+  end
+
   # UI-105, UI-92: the row is drawn with the list wherever the list is, so the
   # drawer every other page opens carries it — under its own ids, and driving
   # the one list.
