@@ -940,7 +940,7 @@ defmodule Elia.EliaApiTest do
 
     assert instructions =~ "more than a few seconds"
     assert instructions =~ "one `start_chat` with the request as its task"
-    assert instructions =~ "a request for something to be done is a chat however quick it looks"
+    assert instructions =~ "a request for work to be done is a chat however quick it looks"
     assert instructions =~ "Then answer with that chat's id and stop"
     assert instructions =~ "never wait for it and never do the work yourself"
 
