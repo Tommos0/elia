@@ -949,6 +949,24 @@ defmodule Elia.EliaApiTest do
     assert instructions =~ "read it again with `chat_state`"
   end
 
+  ## EAPI-20
+
+  # EAPI-20: the reply is a few sentences by default — the chat's id and a line on
+  # what the chat does — and a longer explanation or a report only when the caller
+  # asks for one, with the task's own words left out of it.
+  test "the operator's instructions keep a reply to a few sentences" do
+    instructions = Tools.instructions()
+
+    assert instructions =~ "Keep the reply to a few sentences"
+    assert instructions =~ "the caller hears it spoken"
+    assert instructions =~ "the chat's id and a line, and nothing more"
+    assert instructions =~ "Never repeat the task you gave the chat"
+    assert instructions =~ "leave out the reasons and the detail"
+
+    assert instructions =~
+             "a longer explanation or a report only when the caller asks for one"
+  end
+
   ## The whole way through
 
   # EAPI-4, EAPI-7, EAPI-8: a caller's request makes the operator start a chat,

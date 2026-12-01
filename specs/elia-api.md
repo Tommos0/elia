@@ -76,6 +76,10 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   nor waits for it. A caller that asks again later is asking how it is going,
   and is answered by reading the chat again: its status, its last message and
   the calls it waits on (EAPI-9, EAPI-10).
+- **EAPI-20** The operator's reply is a few sentences by default — the chat's id
+  and a line on what it is doing, or the state it is in — and carries nothing of
+  the task's own words, the reasons or the detail. A longer explanation or a
+  report is given only when the caller asks for one (EAPI-19).
 
 ## Terms
 
@@ -160,9 +164,10 @@ is saved.
   saved by its own session on its first turn, as any chat of the app is; until
   then the settings page's link to it opens an empty chat.
 - `lib/elia/api/tools.ex` — the operator's toolset (EAPI-5, EAPI-7 to EAPI-14,
-  EAPI-18, EAPI-19), a `Elia.Skill` the session is started with, and no other.
+  EAPI-18 to EAPI-20), a `Elia.Skill` the session is started with, and no other.
   Its instructions make a request a chat whose id the reply names, so the
-  operator neither does the work here nor waits for it. A tool that acts on a
+  operator neither does the work here nor waits for it, and keeps the reply to a
+  few sentences rather than a report of the chat (EAPI-20). A tool that acts on a
   chat answers with a refusal for the operator's own chat and changes nothing
   (EAPI-18); the tools that only read one, and the one that answers a call in
   it, are not refused.
@@ -203,7 +208,7 @@ is saved.
 ## Tests
 
 - `test/elia/elia_api_test.exs` — the route and the toolset (EAPI-1 to EAPI-14,
-  EAPI-17 to EAPI-19):
+  EAPI-17 to EAPI-20):
   a reply answered as text, a later request continuing the same session, the
   token and the empty and oversized body refusals, the busy refusal, the toolset
   that reaches nothing on the machine — for the operator's chat however its
@@ -217,7 +222,9 @@ is saved.
   operator's own chat, with the two tools that only read a chat still reading it
   (EAPI-18), and the instructions that send a request to a chat and name that
   chat's id in the reply, a later ask being answered by reading the chat again
-  (EAPI-19).
+  (EAPI-19), and the instructions that keep a reply to a few sentences, with the
+  task's own words left out and a longer explanation or report only when the
+  caller asks for one (EAPI-20).
 - `test/elia/store_test.exs` — the marker's own key (STORE-56): what a save
   writes, what `load_api_marker/1` reads back, and the `nil` it answers for a
   chat that has none.

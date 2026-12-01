@@ -72,8 +72,11 @@ defmodule Elia.Api.Tools do
     waiting for — is asking for the chat as it is now: read it again with \
     `chat_state` rather than repeating what you said before.
 
-    Keep replies short: the caller hears them spoken. Say which chat you started, \
-    what it is doing, or what it is waiting for, and nothing more.
+    Keep the reply to a few sentences: the caller hears it spoken. Say which chat \
+    you started and what it is doing, or what it is waiting for — the chat's id and \
+    a line, and nothing more. Never repeat the task you gave the chat or the chat's \
+    own words, and leave out the reasons and the detail: a longer explanation or a \
+    report only when the caller asks for one.
     """
   end
 
