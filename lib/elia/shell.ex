@@ -410,9 +410,6 @@ defmodule Elia.Shell do
     """
   end
 
-  # A single-quoted word for the shell that runs the wrapper (SHELL-2): the
-  # paths come from outside, so nothing in them is read as shell syntax.
-
   # ISOL-13: the tree the jail holds — the workspace the call belongs to, which
   # is the `cd` when the caller names none.
   defp workspace(cd, opts) do
@@ -422,8 +419,9 @@ defmodule Elia.Shell do
     end
   end
 
-  # The environment is rebuilt, not inherited: nothing else reaches a command,
-  # so a key in the server's own environment can't leak through `env` (ISOL-8).
+  # The environment of a jailed command is rebuilt, not inherited: nothing else
+  # reaches it, so a key in the server's own environment can't leak through
+  # `env` (ISOL-8). An unjailed call inherits the server's own (ISOL-12, ISOL-42).
   defp setenv_args(env) do
     extra = Map.new(env, fn {k, v} -> {to_string(k), to_string(v)} end)
 

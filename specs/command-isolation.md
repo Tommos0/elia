@@ -26,8 +26,10 @@ genuinely needs the rest of the machine (ISOL-16).
 - **ISOL-1** Every process Elia runs for a tool call is jailed by default: the
   `shell` tool (SHELL-1), the suite a deploy runs (VERIFY-1, ISOL-14), a folder
   skill's script tools (FOLDER), and the `git` calls the harness itself makes in
-  the live tree (DEPLOY-13, DEPLOY-18). All of them go through `Elia.Shell.run/2` (ISOL-19). A git call that times out counts as a failure,
-  like one that exits non-zero (ISOL-10).
+  the live tree (DEPLOY-13, DEPLOY-18). All of them go through one spawn point,
+  `Elia.Shell.run/2` (PRIO-2), and so does the harness's own work that is not a
+  tool call (ISOL-42). A git call that times out counts as a failure, like one
+  that exits non-zero (ISOL-10).
 - **ISOL-2** The jail is bubblewrap, run as the same user with no privileges:
   `--die-with-parent`, `--unshare-pid`, `--unshare-uts`, `--unshare-ipc`,
   `--unshare-cgroup-try`, `--proc /proc`, `--dev /dev`, `--tmpfs /tmp`, and
@@ -110,7 +112,9 @@ genuinely needs the rest of the machine (ISOL-16).
   them, the proxy's address — `http_proxy`, `https_proxy` and `all_proxy`
   (NET-13) — in allowlist mode, and the chat's own secrets, read from its
   project's `.env` (SECRET-1, SECRET-5). Nothing else is inherited, so a key in
-  the server's own environment (CONF-5) reaches no command.
+  the server's own environment (CONF-5) reaches no jailed command — an unjailed
+  one inherits the server's environment, which is what turning the jail off
+  means (ISOL-12, ISOL-19, ISOL-42).
 - **ISOL-24** A command never builds in the environment the server happens to
   run in: `MIX_ENV` is absent whichever path it takes. A jailed command has
   none (ISOL-8), and an unjailed one (ISOL-12, ISOL-16) runs in a shell that
