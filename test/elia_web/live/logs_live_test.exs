@@ -42,7 +42,11 @@ defmodule EliaWeb.LogsLiveTest do
 
     assert shown >= 2
     count = document |> LazyHTML.query("#log-count") |> LazyHTML.text() |> String.trim()
-    assert count == "#{shown} entries"
+
+    # `refresh/1` reads the buffer twice, so an entry arriving between the two
+    # reads is what the "N of M" form reports; what the page must get right
+    # either way is the number it shows.
+    assert count =~ ~r/^#{shown}( of \d+)? entries$/
 
     assert has_element?(view, "#log-entries li", "logs-live: first line")
     assert has_element?(view, "#log-entries li", "logs-live: second line")
