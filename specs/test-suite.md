@@ -3,12 +3,13 @@
 Status: Implemented
 
 The suite is mostly serial: 44 files are `async: false`, so a full `mix test`
-spends about 45 s in one file after another, and the wall time is the sum. Yet
-the two slowest files — the deploy tests — are almost idle while they run (25 s
-of wall clock, 5 s of CPU): they wait on a real `mix test` and on `git` in each
-throwaway live tree. The same is true of the restart tests, which sleep through
-their backoff. A partitioned run turns that sum into the slowest partition, on
-machines that have spare cores, without weakening a single test.
+spends the sum of its files one after another — 145 files and 1779 tests, 175 s
+of wall clock on a 4-core machine (measured 2026-12-02). The deploy tests are
+40 s of that, and mostly waiting: each pays for a real `mix test` and for `git`
+in its own throwaway live tree, so the test VM is almost idle while they run.
+The same is true of the restart tests, which sleep through their backoff. A
+partitioned run turns that sum into the slowest partition, on machines that
+have spare cores, without weakening a single test.
 
 ## Requirements
 
