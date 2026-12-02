@@ -54,8 +54,8 @@ sessions ([Agent sessions](agent-sessions.md)), which are conversations.
   Windows 11 reports 10). iOS and Android count as mobile. Unrecognised
   values show as "Unknown browser" and "Unknown OS".
 - ~~**CLIENT-9** The app header has a "Sessions" link to `/sessions`.~~
-  Retired: the header keeps no Sessions control; the page is reached from the
-  settings page's "Sessions" section (`#sessions-link`, CONF-44).
+  Retired: the header keeps no Sessions control; the page is reached from a
+  link of its own on the settings page (`#sessions-link`, CONF-46).
 
 ## Out of scope
 

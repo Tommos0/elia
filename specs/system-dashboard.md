@@ -44,8 +44,8 @@ now?" without opening a terminal.
 - **SYS-10** Byte counts are shown in binary units (B, KiB, MiB, GiB, TiB)
   with one decimal above bytes; rates add "/s".
 - ~~**SYS-11** The app header has a "System" link to `/system`.~~
-  Retired: the header keeps no System control; the page is reached from the
-  settings page's "System" section (`#system-link`, CONF-45).
+  Retired: the header keeps no System control; the page is reached from a link
+  of its own on the settings page (`#system-link`, CONF-47).
 - **SYS-12** `/system` is as wide as the screen, never wider: its rows of cards
   — the tiles (SYS-7), the CPU-cores and memory row, and the interfaces and VM
   row — are the screen's width on a phone, one column of them, rather than

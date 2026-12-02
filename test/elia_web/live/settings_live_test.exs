@@ -56,21 +56,17 @@ defmodule EliaWeb.SettingsLiveTest do
     render_async(view)
   end
 
-  # CONF-44, CONF-45, UI-32
-  test "the sessions and the system page each have a section of their own", %{conn: conn} do
+  # CONF-46, CONF-47, UI-32
+  test "the sessions and the system page each have a link of their own", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/settings")
 
-    assert has_element?(
-             view,
-             "#sessions #sessions-link[href='/sessions']",
-             "Open the sessions list"
-           )
+    assert has_element?(view, "#sessions-link[href='/sessions']", "Sessions")
+    assert has_element?(view, "#system-link[href='/system']", "System")
 
-    assert has_element?(view, "#system #system-link[href='/system']", "Open the system metrics")
-
-    # CONF-44, CONF-45: neither section holds the other page's link.
-    refute has_element?(view, "#sessions #system-link")
-    refute has_element?(view, "#system #sessions-link")
+    # CONF-46, CONF-47: the rows stand outside the sections, so reaching either
+    # page takes no click to open one first.
+    refute has_element?(view, "details #sessions-link")
+    refute has_element?(view, "details #system-link")
 
     # UI-32: no control for either page sits in the header any more.
     refute has_element?(view, "header #sessions-link")
@@ -519,19 +515,17 @@ defmodule EliaWeb.SettingsLiveTest do
   end
 
   # CONF-25, CONF-26
-  test "the page is seven collapsible sections, all collapsed on load", %{conn: conn} do
+  test "the page is five collapsible sections, all collapsed on load", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/settings")
 
-    # CONF-25: seven sections, in this order, each one a `<details>` the browser
+    # CONF-25: five sections, in this order, each one a `<details>` the browser
     # itself expands — so none of them is open until its header is clicked.
     sections = [
       {"appearance", "Appearance"},
       {"providers", "LLM providers"},
       {"deployment", "Deployment"},
       {"push-section", "Push notifications"},
-      {"elia-api", "Elia API"},
-      {"sessions", "Sessions"},
-      {"system", "System"}
+      {"elia-api", "Elia API"}
     ]
 
     for {id, title} <- sections do
@@ -550,8 +544,6 @@ defmodule EliaWeb.SettingsLiveTest do
     assert has_element?(view, "#deployment #deploy-status")
     assert has_element?(view, "#push-section #push-count")
     assert has_element?(view, "#elia-api #elia-api-token")
-    assert has_element?(view, "#sessions #sessions-link")
-    assert has_element?(view, "#system #system-link")
 
     # ...and what belongs to no section stays visible (CONF-12).
     assert has_element?(view, "#settings-path")
@@ -612,7 +604,7 @@ defmodule EliaWeb.SettingsLiveTest do
     assert has_element?(view, "#elia-api #elia-api-log[href=\"/operator\"]")
   end
 
-  # CONF-25: the seven sections in the order they appear in the page.
+  # CONF-25: the five sections in the order they appear in the page.
   defp section_order(html, ids) do
     Enum.sort_by(ids, fn id ->
       {index, _} = :binary.match(html, ~s(id="#{id}"))

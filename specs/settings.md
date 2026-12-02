@@ -8,7 +8,7 @@ rather than in the repository. A Settings page lets the user enter, check and
 remove a key for each provider, start and stop the local llama.cpp server
 (LOCAL-25), and deploy Elia's own code (DEPLOY-5): it is where the running
 server is brought up to date with the trunk `master`. What the page holds is
-grouped into seven collapsible sections, collapsed on load (CONF-25).
+grouped into five collapsible sections, collapsed on load (CONF-25).
 
 ## Requirements
 
@@ -212,20 +212,18 @@ grouped into seven collapsible sections, collapsed on load (CONF-25).
 
 ### Sections
 
-- **CONF-25** `/settings` groups what it holds into seven collapsible sections,
+- **CONF-25** `/settings` groups what it holds into five collapsible sections,
   in this order: "Appearance" (`#appearance`, CONF-17), "LLM providers"
   (`#providers` — the provider cards of CONF-9 and the local model server
   section of LOCAL-25), "Deployment" (`#deployment`, CONF-19), "Push
-  notifications" (`#push-section`, PUSH-2), "Elia API" (`#elia-api`: the
+  notifications" (`#push-section`, PUSH-2) and "Elia API" (`#elia-api`: the
   token of EAPI-2, the limit of EAPI-3 and a link to the operator chat of
-  EAPI-4, `#elia-api-token`, `#elia-api-max-bytes`, `#elia-api-operator`),
-  "Sessions" (`#sessions`, CONF-44) and "System" (`#system`, CONF-45). Each
-  is collapsed when the page
-  loads: only its header is shown — an icon, the section's title, a one-line
+  EAPI-4, `#elia-api-token`, `#elia-api-max-bytes`, `#elia-api-operator`). Each
+  is collapsed when the page loads: only its header is shown — an icon, the section's title, a one-line
   description and a chevron — and clicking that header expands the section and
   collapses it again, without a round trip to the server. Nothing about the
   open state is stored or sent, so every load — a reload, a page that comes
-  back after a restart deploy (CONF-22) — starts with all seven collapsed, and
+  back after a restart deploy (CONF-22) — starts with all five collapsed, and
   what a re-render the user did not ask for leaves is the browser's own state
   (CONF-27).
 - **CONF-26** What a collapsed section holds is in the page all the same, so
@@ -247,15 +245,30 @@ grouped into seven collapsible sections, collapsed on load (CONF-25).
   (`#system-link`, `/system`, SYS-7). Each is an ordinary link that navigates
   there in the same tab, so the header carries no control of its own for either
   page (UI-32).~~
-  Superseded by CONF-44 and CONF-45: the two pages have a section of their own
-  rather than sharing one.
-- **CONF-44** The "Sessions" section (`#sessions`, CONF-25) holds the way to
+  Superseded by CONF-46 and CONF-47: the two pages are links of their own on
+  the page rather than the content of a section.
+- ~~**CONF-44** The "Sessions" section (`#sessions`, CONF-25) holds the way to
   the client sessions list: a link (`#sessions-link`) labelled "Open the
   sessions list" to `/sessions` (CLIENT-5), which navigates there in the same
-  tab. The header carries no control of its own for the page (UI-32).
-- **CONF-45** The "System" section (`#system`, CONF-25) holds the way to the
+  tab. The header carries no control of its own for the page (UI-32).~~
+  Superseded by CONF-46: the link stands on the page itself, so reaching the
+  list takes no click to open a section first.
+- ~~**CONF-45** The "System" section (`#system`, CONF-25) holds the way to the
   system metrics: a link (`#system-link`) labelled "Open the system metrics"
   to `/system` (SYS-7), which navigates there in the same tab. The header
+  carries no control of its own for the page (UI-32).~~
+  Superseded by CONF-47, for the same reason.
+- **CONF-46** The settings page holds, outside its sections and so visible
+  without opening anything, the way to the client sessions list: a link
+  (`#sessions-link`) to `/sessions` (CLIENT-5), drawn as a row of its own — a
+  rounded card with an icon, "Sessions", a one-line description and a chevron —
+  which navigates there in the same tab, so one click reaches the list. The
+  header carries no control of its own for the page (UI-32).
+- **CONF-47** The settings page holds, outside its sections and so visible
+  without opening anything, the way to the system metrics: a link
+  (`#system-link`) to `/system` (SYS-7), drawn as a row of its own — a rounded
+  card with an icon, "System", a one-line description and a chevron — which
+  navigates there in the same tab, so one click reaches the page. The header
   carries no control of its own for the page (UI-32).
 
 ## Configuration
@@ -315,9 +328,9 @@ reads and writes the same key.
   that leaves the suite out (CONF-36), the control that clears the git locks a
   killed process left (CONF-39), its steps,
   the elapsed time, the collapsible sections, the link to the sessions page
-  and the one to the system page — CONF-7 to CONF-39, CONF-44, CONF-45).
-- `test/elia_web/browser/settings_sections_test.exs` (the seven sections in a
-  real browser: all seven collapsed on load, a header expanding and collapsing
+  and the one to the system page — CONF-7 to CONF-39, CONF-46, CONF-47).
+- `test/elia_web/browser/settings_sections_test.exs` (the five sections in a
+  real browser: all five collapsed on load, a header expanding and collapsing
   one, and an open one that a re-render the user did not ask for leaves open —
   CONF-25, CONF-27).
 - `test/elia_web/browser/ui_scale_test.exs` (the UI scale in a real browser: a
@@ -331,5 +344,5 @@ reads and writes the same key.
   from, CONF-14).
 - `test/elia_web/recovery_test.exs` (the last operation the section reports,
   CONF-22).
-- `test/elia_web/browser/push_test.exs` (the push section among the seven,
+- `test/elia_web/browser/push_test.exs` (the push section among the five,
   CONF-25).

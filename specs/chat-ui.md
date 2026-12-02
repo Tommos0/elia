@@ -173,8 +173,8 @@ scrolled up within it was pulled back to the end by the content arriving next.
 - **UI-32** The header on every page carries a "Chats" control first, to the
   left of Files and Settings, with the open project next to the logo
   (PROJ-29). Sessions and System are not in the header: each page is reached
-  from a section of its own on the settings page (CONF-44, CONF-45). It opens
-  the chat
+  from a link of its own on the settings page, outside its sections (CONF-46,
+  CONF-47). It opens the chat
   list's drawer (`#chats-toggle`, UI-36, UI-91) rather than leaving the page: it
   is a button that opens the list and closes it again, and it never navigates —
   pressing it opens no other chat and loads no other page. Nothing in the header

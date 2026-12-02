@@ -21,8 +21,8 @@ defmodule EliaWeb.SettingsSectionsBrowserTest do
 
   alias Elia.LLM.LlamaServer
 
-  # CONF-25: the seven sections, in the order the page shows them.
-  @sections ~w(appearance providers deployment push-section elia-api sessions system)
+  # CONF-25: the five sections, in the order the page shows them.
+  @sections ~w(appearance providers deployment push-section elia-api)
 
   # CONF-25: each is collapsed until its own header is clicked, with no round
   # trip — so the browser's `<details>` is the whole mechanism.
