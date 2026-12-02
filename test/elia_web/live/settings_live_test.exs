@@ -601,7 +601,7 @@ defmodule EliaWeb.SettingsLiveTest do
     assert has_element?(view, "#elia-api #elia-api-log[href=\"/operator\"]")
   end
 
-  # CONF-25: the five sections in the order they appear in the page.
+  # CONF-25: the six sections in the order they appear in the page.
   defp section_order(html, ids) do
     Enum.sort_by(ids, fn id ->
       {index, _} = :binary.match(html, ~s(id="#{id}"))

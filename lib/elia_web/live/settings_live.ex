@@ -231,7 +231,7 @@ defmodule EliaWeb.SettingsLive do
             API keys for the model providers Elia can use. Pick a model from the chat composer.
           </p>
 
-          <%!-- CONF-25: the page is four collapsible sections, each collapsed on
+          <%!-- CONF-25: the page is six collapsible sections, each collapsed on
           load. Expanding one is the browser's own `<details>`, so no click
           reaches the server and nothing about the open state is stored. --%>
           <.collapsible
