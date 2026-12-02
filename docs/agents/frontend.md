@@ -52,6 +52,16 @@ later wins). The image viewer is the exception, `z-50` over the whole page
 (IMG). A new panel that must sit over the drawer goes above `z-30`; one that
 belongs under a header menu goes below `z-40`.
 
+The header is a layer of its own — `relative z-50` on `<header>` (UI-116) —
+and that is not decoration: the voice panel (`#voice-panel`, VOICE-2) is a
+`z-40` layer inside `main`, and `main` comes *after* the header in the tree, so
+at the same `z-index` the frame wins and the menus the header drops over the
+page are painted behind it — which is how "the dropdowns come out behind Stem's
+iframe" happened. Anything else that overlays the page from `main` belongs
+below the header's layer for the same reason, and an overlay that must cover
+the header too — the image viewer, a modal, the toasts — stays after it in the
+tree, where a later `z-50` still wins.
+
 ## Components and icons
 
 - Wrap LiveView templates in `<Layouts.app flash={@flash}>`. (`Layouts` is aliased in `lib/elia_web.ex`.) There's no auth, so no `current_scope` is passed.
@@ -82,6 +92,10 @@ belongs under a header menu goes below `z-40`.
   (the title-edit affordance beside a chat's title) reads as the new mark
   otherwise. Pictures copied into `tmp/preview/` are served by the preview route,
   so a zoomed one can go into a reply beside the whole-page ones.
+- A state only an interaction reaches — the voice panel open (VOICE-2), a menu
+  dropped from the header — is not a page `bin/preview` can ask for: it visits
+  and screenshots, it does not click. The throwaway `@tag :preview` test above is
+  that picture: `visit`, `click` what opens the state, then `screenshot`.
 - A second `bin/preview` run in the same worktree fails where the first
   succeeded, and it is not the settings database (that one is a per-run temp
   dir): the sample chats a preview seeds are saved in the workspace's own

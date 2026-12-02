@@ -96,7 +96,12 @@ defmodule EliaWeb.Layouts do
     area with a mobile browser's toolbars shown — where it does, so a phone's
     URL bar cannot overlap the bottom of the page. The keyboard is PWA-7. --%>
     <div id="app-shell" class="flex flex-col bg-base-100" style="height: 100vh; height: 100svh">
-      <header class="flex items-center justify-between border-b border-base-300 px-4 py-3 sm:px-6">
+      <%!-- UI-116: the header is a layer of its own, above the page's overlays.
+      The voice panel (VOICE-2) is a z-40 layer inside `main`, which comes after
+      the header — so without a layer of its own a menu the header drops over
+      the page is painted under the frame. The image viewer, the row menus and
+      the toasts are later in the tree, so they stay above the header. --%>
+      <header class="relative z-50 flex items-center justify-between border-b border-base-300 px-4 py-3 sm:px-6">
         <div class="flex min-w-0 items-center gap-2">
           <%!-- DASH-1: the logo goes home — `/`, the dashboard. The open
           project's name stands beside it, where the app's own name used to, as

@@ -1,6 +1,6 @@
 # Voice panel
 
-Status: Draft
+Status: Implemented
 
 Stem — the voice assistant on this machine, served at `https://stem.wolk.run` —
 has a web UI of its own, and the user wants it beside Elia rather than in a tab
@@ -21,7 +21,8 @@ business, not Elia's.
   `#voice-toggle`, labelled "Stem".
 - **VOICE-2** Pressing the control shows the voice panel: a frame of the
   configured URL filling the area below the header, with the header still drawn
-  above it and its own controls still usable.
+  above it, its own controls still usable, and the menus it opens above the
+  frame too (UI-116).
 - **VOICE-3** Pressing the control while the panel is open closes it, and the
   page beneath is the page that was there: it is not navigated, and its state,
   its content and its scroll position are unchanged.
@@ -69,6 +70,9 @@ business, not Elia's.
 
 ## Tests
 
+- `test/elia_web/browser/voice_layering_test.exs` — the header's menus and
+  their backdrop above the frame while the panel is open (UI-116), a browser
+  test, so it runs with `ELIA_BROWSER_TESTS=1` (BROWSER-5).
 - `test/elia_web/live/voice_panel_test.exs` — the control on a page that does
   not wire it, showing and closing the panel, the page beneath left alone,
   Escape, the frame's absence while closed and its microphone, the URL from the

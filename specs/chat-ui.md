@@ -218,6 +218,12 @@ scrolled up within it was pulled back to the end by the content arriving next.
   (`#active-chats-menu`, ACTIVE-5) — are drawn above both, so with the drawer
   open a menu the user is choosing from is neither covered by the drawer nor
   dimmed by its backdrop, and its entries stay pressable.
+- **UI-116** The header is a layer of its own, above the voice panel (VOICE-2):
+  while the panel is open, a menu the header opens (`#project-menu`, PROJ-29;
+  `#active-chats-menu`, ACTIVE-5) drops over the frame rather than behind it,
+  and its entries stay pressable. The menu's backdrop (ACTIVE-5, UI-36) is
+  above the frame too, so a press on the frame closes the menu as a press
+  outside it does.
 - **UI-37** The header never overflows horizontally on narrow screens. Below
   the `sm` breakpoint the header buttons show only their icon (the label stays
   in the DOM for screen readers and as the control's `title`), with tighter
@@ -1010,6 +1016,9 @@ same pages (UI-85). The store itself is unchanged: a page is a prefix of
   pressed state at a phone width, UI-15, UI-20, UI-32; the header's project
   menu above the chat list's drawer at a phone width, UI-94 — both browser
   tests, so they run with `ELIA_BROWSER_TESTS=1` — BROWSER-5).
+- `test/elia_web/browser/voice_layering_test.exs` (the header's menus and their
+  backdrop above the voice panel's frame, UI-116 — a browser test, so it runs
+  with `ELIA_BROWSER_TESTS=1` — BROWSER-5).
 - `test/elia_web/markdown_test.exs` (UI-25 to UI-27), and
   `test/elia_web/time_ago_test.exs` (UI-34).
 - No test: UI-28 — the scroll box inside a long code block or a wide table is
