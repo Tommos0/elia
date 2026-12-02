@@ -392,6 +392,14 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
   `{:error, :folder_failed}`, and neither saves a project (PROJ-6). A folder
   that is there and holds nothing is used, so creating again after a failed
   attempt works.
+- **PROJ-65** The new folder carries a `.gitignore` naming `uploads/` — the
+  directory a chat's attachments are written into (UPLOAD-6) — so a chat's
+  uploads are not part of the project's work. It is written only when the folder
+  has no `.gitignore`; one that is there is left exactly as it is, so Elia never
+  edits a list the user keeps. It is written beside `README.md` and `AGENTS.md`
+  (PROJ-36) and committed with them, and a `.gitignore` that can't be written is
+  whatever stopped the repository being made (PROJ-38) rather than a failed
+  creation.
 - **PROJ-36** The new folder is a git repository with one commit: `git init`
   where the folder has no repository, a `README.md` naming the project and an
   `AGENTS.md` for the chats that will work there, each written only when the
@@ -510,7 +518,8 @@ nothing is migrated and a project saved by an older Elia still reads.
   and identity, the palette, a project's colour and `set_color/2` —
   PROJ-1 to PROJ-9, PROJ-27, PROJ-31 to PROJ-38, PROJ-42 to PROJ-44, PROJ-49,
   the directories a project names and the lines it refuses — PROJ-60 to
-  PROJ-62).
+  PROJ-62 — and the `.gitignore` the new folder is given, with `uploads/` in it:
+  PROJ-65).
 - `test/elia/deployment_test.exs` (the deploy bound to Elia's own project, and
   the tree Elia's own data lives in whatever project a chat belongs to —
   PROJ-3, PROJ-13, PROJ-14).

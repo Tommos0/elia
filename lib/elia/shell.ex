@@ -709,6 +709,15 @@ defmodule Elia.Shell do
   @spec harness_git_flags() :: [String.t()]
   def harness_git_flags, do: ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 
+  @doc """
+  `arg` quoted for the shell a command runs under (SHELL-2), so a path with a
+  space, a quote or a `$` still reaches the program as one argument. The one
+  place the quoting rule lives, since every git call the harness builds a command
+  line for needs it (DEPLOY-13, ISOL-42).
+  """
+  @spec quote_arg(term()) :: String.t()
+  def quote_arg(arg), do: "'" <> String.replace(to_string(arg), "'", "'\\''") <> "'"
+
   @doc "Shortens `output` to `max` characters by cutting out the middle."
   def truncate(output, max) do
     length = String.length(output)

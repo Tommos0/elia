@@ -498,6 +498,7 @@ defmodule Elia.Projects do
   defp setup_repository(folder, name) do
     with :ok <- ensure_file(Path.join(folder, "README.md"), readme(name)),
          :ok <- ensure_file(Path.join(folder, "AGENTS.md"), agents(name)),
+         :ok <- ensure_file(Path.join(folder, ".gitignore"), gitignore()),
          :ok <- ensure_repository(folder) do
       commit(folder)
     end
@@ -556,6 +557,17 @@ defmodule Elia.Projects do
 
   defp readme(name), do: "# #{name}\n\nA project Elia works in.\n"
 
+  # PROJ-65, UPLOAD-16: the uploads a chat writes into this folder are not part
+  # of its work. Only ever written into a folder that has no `.gitignore` of its
+  # own, so a list the user keeps is never edited.
+  defp gitignore do
+    """
+    # A chat's attachments, written here by Elia (UPLOAD-6): they belong to the
+    # chat, not to the project's work, so they are never committed (PROJ-65).
+    uploads/
+    """
+  end
+
   defp agents(name) do
     """
     # #{name}
@@ -569,30 +581,48 @@ defmodule Elia.Projects do
 
   # git, run in the new folder. No git at all, and a git that fails, are both an
   # error the creation turns into `:no_repository` (PROJ-38).
+  #
+  # ISOL-42: it goes through the one spawn point unjailed — the new folder is the
+  # host's, not a chat's workspace — with the harness's flags (ISOL-30), the
+  # environment rebuilt from the allowlist (ISOL-8) plus the identity PROJ-37
+  # supplies, no stdin and a timeout. `find_executable/1` stays as the check for
+  # a machine that has no git at all: that is PROJ-6's own error, not a command
+  # that failed, and the creation reports it as such.
   defp git(folder, args, env \\ []) do
     case System.find_executable("git") do
       nil ->
         {:error, :no_git}
 
-      executable ->
-        case System.cmd(executable, args, cd: folder, env: env, stderr_to_stdout: true) do
-          {_output, 0} -> :ok
-          {output, _status} -> {:error, output}
+      _executable ->
+        case run_git(folder, args, env) do
+          {:ok, _output, 0} -> :ok
+          {:ok, output, _status} -> {:error, output}
+          {:timeout, output} -> {:error, "timed out: " <> output}
         end
     end
   end
 
   defp git_output(folder, args) do
-    case System.find_executable("git") do
-      nil ->
-        ""
-
-      executable ->
-        case System.cmd(executable, args, cd: folder, stderr_to_stdout: true) do
-          {output, 0} -> String.trim(output)
-          _other -> ""
-        end
+    case run_git(folder, args, []) do
+      {:ok, output, 0} -> String.trim(output)
+      _other -> ""
     end
+  end
+
+  # PROJ-36 to PROJ-38, ISOL-42: the command line itself — git's own arguments
+  # quoted for the shell (SHELL-2), since a folder or a name may hold a space.
+  defp run_git(folder, args, env) do
+    command =
+      "git " <> Enum.map_join(Elia.Shell.harness_git_flags() ++ args, " ", &Elia.Shell.quote_arg/1)
+
+    Elia.Shell.run(command,
+      cd: folder,
+      jail: false,
+      timeout: :timer.minutes(2),
+      env: env
+    )
+  rescue
+    _ -> {:ok, "git is not available", 127}
   end
 
   # Only projects other than Elia's own are stored (PROJ-2): the ones read here.

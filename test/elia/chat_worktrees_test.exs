@@ -182,7 +182,9 @@ defmodule Elia.ChatWorktreesTest do
       assert File.dir?(fresh_path)
     end
 
-    # WTREE-8: what a chat left uncommitted is not discarded.
+    # WTREE-8, ISOL-42: what a chat left uncommitted is not discarded — the
+    # sweep asks this of the worktree with `git status --porcelain`, through the
+    # one spawn point (ISOL-42).
     test "a worktree with uncommitted changes is left where it is" do
       tree = git_tree()
       id = Agent.new_id()

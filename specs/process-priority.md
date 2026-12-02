@@ -25,13 +25,13 @@ low I/O class are what an unprivileged process may set for itself.
   to raise one. So a command that a command starts is lower still, down to 19,
   the most there is.
 - **PRIO-2** It covers every process Elia spawns, not just the `shell` tool:
-  the single spawn point is `Elia.Shell.execute/3`, which every tool call and
-  harness step goes through (ISOL-1) — the `shell` tool, the suite a deploy
-  runs (`Elia.Harness.run_tests/3`, VERIFY-1, ISOL-14), a folder skill's script
-  tools (FOLDER), the harness's own git
-  calls (DEPLOY-13, DEPLOY-18), a compile a chat's own command runs (ISOL-7) and
-  a preview the
-  chat runs by command (PREVIEW).
+  the single spawn point is `Elia.Shell.run/2`, which every tool call and
+  harness step goes through (ISOL-1, ISOL-42) — the `shell` tool, the suite a
+  deploy runs (`Elia.Harness.run_tests/3`, VERIFY-1, ISOL-14), a folder skill's
+  script tools (FOLDER), the harness's own git calls (DEPLOY-13, DEPLOY-18) and
+  the two steps of its own that run unjailed (ISOL-42), a compile a chat's own
+  command runs (ISOL-13, PRIO-3) and a preview the chat runs by command
+  (PREVIEW).
 - **PRIO-3** The whole process tree gets it, jailed or not: `nice` (and
   `ionice`) set the priority on themselves and then `exec` the command, so the
   process Elia started is still the one the port reports — the session and
@@ -92,9 +92,10 @@ config :elia, Elia.Priority,
   tool calls, which would bound their CPU and I/O in one place. It needs
   privileges, a deployment change, and it restricts the machine rather than
   ordering it.
-- **A cap on how many heavy commands run at once**, and a queue for them; the
-  one place that would matter today is the shared dependency compile, which is
-  already serialised (ISOL-7).
+- **A cap on how many heavy commands run at once**, and a queue for them;
+  nothing needs one today — the shared dependency compile that made a queue
+  worth having is a chat's own command now, since ISOL-7 was retired
+  (`command-isolation.md`).
 - **A UI for it.** The values are configuration, shown nowhere: there is
   nothing to decide per chat, and a switch that only takes effect after a
   deploy would sit next to settings that apply at once (CONF).

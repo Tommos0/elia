@@ -11,8 +11,10 @@ workspace and nothing else: they are not Elia's data, and no other chat sees
 them. A file is kept as the user handed it over — no conversion, no inspection —
 and one that can't be written is reported rather than dropped silently.
 
-Elia's own tree ignores `uploads/`, so a chat's uploads are never committed with
-its work.
+`uploads/` is ignored in every tree Elia makes: its own at the root, and a
+project's from the `.gitignore` a new project is given (PROJ-65). So a chat's
+uploads are not part of its work — a commit of the folder leaves them out —
+unless someone took the line out of that `.gitignore`.
 
 ## Requirements
 
@@ -76,6 +78,13 @@ its work.
   message the user *wrote*: `"New chat"` until they write one.
 - **UPLOAD-15** A message is not sent while a file it carries is still
   uploading: the composer says so (`#upload-error`) and nothing is sent.
+- **UPLOAD-16** A chat's uploads are not part of the project's work: `uploads/`
+  is named in the `.gitignore` of every tree Elia makes — Elia's own at its root,
+  and a project's from the file a new project is given (PROJ-65) — so a commit
+  in that folder leaves them out. Where a folder's `.gitignore` does not name it,
+  or the user took the line out, an upload is an ordinary untracked file and a
+  commit that covers it takes it: Elia never writes the list of what a folder
+  commits into a `.gitignore` that is already there.
 
 ## Terms
 
@@ -126,6 +135,9 @@ the paths), `EliaWeb.FileLinks` (the link a chip gets, FLINK-5),
   the message names the paths in and the `meta` it records, and the title a
   files-only first message leaves — UPLOAD-6 to UPLOAD-8, UPLOAD-10, UPLOAD-11,
   UPLOAD-14).
+- No test: UPLOAD-16 — it is the `.gitignore` of a new project and of Elia's own
+  tree rather than something a chat's upload does, and `test/elia/projects_test.exs`
+  covers the file the new folder is given with `uploads/` in it (PROJ-65).
 - `test/elia_web/live/chat_upload_test.exs` (the attach control, its bounds,
   the chips and removing one, a message with files and no text, one sent while
   a file is still on its way, a write that fails, the chips in the transcript

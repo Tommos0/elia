@@ -33,6 +33,11 @@ defmodule Elia.Worktrees do
   # or a worktree of a chat that is gone must have (an hour).
   @min_age_ms 3_600_000
 
+  # ISOL-42: how long the sweep's own git may take. A worktree is removed with
+  # everything a chat copied into it (`deps`, `_build`, `node_modules`), which on
+  # a busy machine is a slow delete, so this is generous.
+  @git_timeout :timer.minutes(5)
+
   @doc "WTREE-10: the interval between sweeps, in milliseconds."
   @spec interval_ms() :: pos_integer()
   def interval_ms, do: setting(:interval_ms, @interval_ms)
@@ -256,10 +261,26 @@ defmodule Elia.Worktrees do
     end
   end
 
+  # ISOL-42, ISOL-30: the sweep's own git goes through the one spawn point
+  # (PRIO-2), unjailed — the folders it works in are the host's, not a chat's
+  # workspace — with the harness's flags, so no repository's own hooks or
+  # fsmonitor run, the environment rebuilt from the allowlist (ISOL-8) and no
+  # stdin. The directory is the call's own rather than `git -C` (SHELL-2).
   defp git(dir, args) do
-    System.cmd("git", ["-C", dir | args], stderr_to_stdout: true)
+    command =
+      "git " <> Enum.map_join(Elia.Shell.harness_git_flags() ++ args, " ", &Elia.Shell.quote_arg/1)
+
+    case Elia.Shell.run(command, cd: dir, jail: false, timeout: @git_timeout) do
+      {:ok, output, status} ->
+        {output, status}
+
+      # A timeout counts as a failure, like a non-zero exit (ISOL-10).
+      {:timeout, output} ->
+        {output <> "\ntimed out after #{@git_timeout} ms", 124}
+    end
   rescue
-    # No git to run: nothing is swept, and the server stays up.
+    # No git to run, or nothing to run it in: nothing is swept, and the server
+    # stays up.
     _ -> {"git is not available", 127}
   end
 

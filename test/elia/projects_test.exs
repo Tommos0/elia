@@ -269,8 +269,9 @@ defmodule Elia.ProjectsTest do
     refute Enum.any?(Projects.list(), &(&1.name == "Nope"))
   end
 
-  # PROJ-36: the new folder is a git repository with one commit, holding the
-  # README and AGENTS starters.
+  # PROJ-36, PROJ-65: the new folder is a git repository with one commit, holding
+  # the README and AGENTS starters and the `.gitignore` that keeps a chat's
+  # uploads out of the project's work.
   test "create/1 leaves the folder a repository with one commit" do
     root = tmp_dir("repo")
     :ok = Projects.set_root(root)
@@ -282,7 +283,11 @@ defmodule Elia.ProjectsTest do
 
     assert [commit] = commits(project.folder)
     assert commit.message == "Initial commit"
-    assert Enum.sort(commit.files) == ["AGENTS.md", "README.md"]
+    assert Enum.sort(commit.files) == [".gitignore", "AGENTS.md", "README.md"]
+
+    # PROJ-65, UPLOAD-16: `uploads/` in it, which is what makes a file written
+    # there untracked rather than part of the project.
+    assert File.read!(Path.join(project.folder, ".gitignore")) =~ "uploads/"
   end
 
   # PROJ-37: git with no identity configured still gets the initial commit.
@@ -305,8 +310,10 @@ defmodule Elia.ProjectsTest do
     assert [%{message: "Initial commit"}] = commits(project.folder)
   end
 
-  # PROJ-38: whatever stops the folder becoming a repository does not fail the
-  # creation — the folder, its files and the project are still made.
+  # PROJ-38, ISOL-42: whatever stops the folder becoming a repository does not
+  # fail the creation — the folder, its files and the project are still made —
+  # and a machine with no git is that error rather than a command that failed,
+  # which is why the creation checks for git before it runs one.
   test "a git that is not there leaves the project made, without a repository" do
     root = tmp_dir("nogit")
     :ok = Projects.set_root(root)
