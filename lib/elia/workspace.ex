@@ -135,5 +135,4 @@ defmodule Elia.Workspace do
   end
 
   defp inside?(path, dir), do: path == dir or String.starts_with?(path, dir <> "/")
-
 end

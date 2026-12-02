@@ -613,7 +613,8 @@ defmodule Elia.Projects do
   # quoted for the shell (SHELL-2), since a folder or a name may hold a space.
   defp run_git(folder, args, env) do
     command =
-      "git " <> Enum.map_join(Elia.Shell.harness_git_flags() ++ args, " ", &Elia.Shell.quote_arg/1)
+      "git " <>
+        Enum.map_join(Elia.Shell.harness_git_flags() ++ args, " ", &Elia.Shell.quote_arg/1)
 
     Elia.Shell.run(command,
       cd: folder,

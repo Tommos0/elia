@@ -268,7 +268,8 @@ defmodule Elia.Worktrees do
   # stdin. The directory is the call's own rather than `git -C` (SHELL-2).
   defp git(dir, args) do
     command =
-      "git " <> Enum.map_join(Elia.Shell.harness_git_flags() ++ args, " ", &Elia.Shell.quote_arg/1)
+      "git " <>
+        Enum.map_join(Elia.Shell.harness_git_flags() ++ args, " ", &Elia.Shell.quote_arg/1)
 
     case Elia.Shell.run(command, cd: dir, jail: false, timeout: @git_timeout) do
       {:ok, output, status} ->

@@ -249,3 +249,21 @@ removing its reservation (SPEC-22)".
 `specs/auto-resume.md` RESUME-9 to RESUME-11 (a7afcd2) and the code is 07896b0,
 so a turn that was waiting for the user now comes back waiting for them. The
 other findings above stand as written.*
+
+---
+
+## Resolution of the seven points left open (chat CcD7f5b23S91)
+
+The seven findings the user carried over from this review, each with what was
+decided and what the tree says now. Point 3 needed no decision: the review was
+reading a state the tree had already left.
+
+| Point | Finding | Decision | Where it is now |
+| --- | --- | --- | --- |
+| 1 | N3 / C3, forwarded-header origin rules | One rule, and it is a trusted peer's | **SOCK-6** (`socket-origin.md`): `X-Forwarded-Proto` and `-Host` are read only from a peer `ELIA_TRUSTED_PROXIES` names, empty by default; **RECOVER-13** and **SERVE-5** cite it and no longer read a header of their own. `EliaWeb.TrustedProxy` is the one place that reads either, and SOCK's *Out of scope* no longer contradicts the two. Tests: `trusted_proxy_test.exs`, plus the trusted/untrusted halves in `recovery_test.exs` and `preview_host_test.exs` |
+| 2 | G1, spawns outside `Elia.Shell` | Both go through it, unjailed, and a requirement says so | **ISOL-42** (`command-isolation.md`): the sweep's git and a new project's repository. `worktrees.ex` and `projects.ex` call `Elia.Shell.run/2` with `jail: false`, `quote_arg/1` is one rule in `Elia.Shell`, and **PRIO-2** now names `run/2` instead of the private `execute/3` and drops retired ISOL-7 |
+| 3 | N4, ISOL-32 vs ISOL-33 | Nothing to change — already consistent | ISOL-32 (`command-isolation.md`) says a `jail: false` call where no jail would be built is an ordinary one, ISOL-33 agrees, and `turns_jail_off?/2` (`skills/shell.ex`, `skills/terminal.ex`) requires `Elia.Shell.jailed?/1`, with a test per branch (`shell_test.exs`, `auto_approve_test.exs`). That landed in `91a0ee0`, before this review was read |
+| 4 | G6, `uploads/` in another project's tree | Ignored everywhere, which is what the spec already promised | **UPLOAD-16** (`file-uploads.md`) and **PROJ-65** (`projects.md`): a new project's folder is given a `.gitignore` naming `uploads/`, only when it has none of its own |
+| 5 | S5, `:extension` vs `:core` | One class | **WS-1** names three classes and says why the skills folder is the core one; **WS-3** is retired with its reason; `Workspace.classify/2`, `Elia.Skills` and `Elia.Explorer` lose the clause |
+| 6 | D1, D2, duplicated row marks and menu | `chat-ui.md` is the one owner | **UI-103, UI-104, UI-111, UI-115** state each rule once and name the id scope of every surface; ACTIVE-8, ACTIVE-10, ACTIVE-13, ACTIVE-14, PROJ-59, PROJ-64, DASH-15 and DASH-16 are retired to them, and the citations in specs, code and tests point at the live id |
+| 7 | D4, splitting `chat-ui.md` | No | The corpus already says so: `specs/spec-hygiene.md`'s *Out of scope* has "no splitting `chat-ui.md`". A split would spend ~38 UI numbers, retire them, and churn citations in ~35 test files for no behaviour |
