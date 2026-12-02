@@ -151,8 +151,8 @@ Playwright.
 - `value/2` — what an expression in the page comes to — is not part of
   `PhoenixTest.Playwright`, and neither is a `wait_until`: a browser test file
   defines its own — `value/2` in `ui_scale_test.exs`, `wait_until/4` in
-  `files_line_test.exs`. Copy the one you need from there rather than hunting
-  for an import.
+  `files_line_test.exs`, and both together in `files_zoom_test.exs`. Copy the
+  one you need from there rather than hunting for an import.
 - A hook that mounts on the page is not there when `visit` returns, so a test
   that clicks one waits first — on something the same mount pass leaves behind
   (`#file-content span[class^="hljs-"]` for the highlighting hook), or on the
