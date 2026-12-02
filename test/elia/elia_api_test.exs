@@ -994,6 +994,14 @@ defmodule Elia.EliaApiTest do
     rows = "Gedaan:\n1. de spec.\n2. de code.\n3. de tests.\n4. de commit."
     assert Operator.bound(rows) == "Gedaan:\n1. de spec.\n2. de code.\n3. de tests.…"
 
+    # An indented item's marker is no sentence end either, while a reply that
+    # opens a year is a sentence rather than a list.
+    indented = "Gedaan:\n  1. de spec.\n  2. de code.\n  3. de tests.\n  4. de commit."
+    assert Operator.bound(indented) == "Gedaan:\n  1. de spec.\n  2. de code.\n  3. de tests.…"
+
+    assert Operator.bound("2024. Dat was het jaar. Het tweede. Het derde. Het vierde.") ==
+             "2024. Dat was het jaar. Het tweede.…"
+
     # A reply with no sentence end within the bound is cut at the last space
     # before it, never in the middle of a word.
     words = Operator.bound(String.duplicate("woord ", 100))

@@ -257,13 +257,23 @@ defmodule Elia.Api.Operator do
     |> Enum.filter(&break_after?(graphemes, &1))
   end
 
-  # EAPI-21: `1.` at the start of a line opens a list item rather than ending a
-  # sentence — a numbered list is one of the shapes a long reply takes.
+  # EAPI-21: `1.` at the head of a line — indented or not — opens a list item
+  # rather than ending a sentence: a numbered list is one of the shapes a long
+  # reply takes. The number is a short one, so a reply that opens `2024.` is a
+  # sentence and not a list.
   defp list_number?(graphemes, at) do
-    {digits, rest} =
+    {digits, before} =
       graphemes |> Enum.take(at - 1) |> Enum.reverse() |> Enum.split_while(&digit?/1)
 
-    Enum.at(graphemes, at - 1) == "." and digits != [] and (rest == [] or hd(rest) == "\n")
+    digits != [] and length(digits) <= 2 and line_head?(before)
+  end
+
+  defp line_head?(before) do
+    case Enum.drop_while(before, &(&1 in [" ", "\t"])) do
+      [] -> true
+      ["\n" | _rest] -> true
+      _text -> false
+    end
   end
 
   defp digit?(grapheme), do: grapheme >= "0" and grapheme <= "9"

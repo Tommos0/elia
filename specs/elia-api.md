@@ -84,7 +84,8 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
 - **EAPI-21** What a caller is answered with is bounded, whatever the operator
   wrote: at most three sentences and at most 400 characters, with the `…` that
   marks a cut inside that count. A reply is cut at the end of the last sentence
-  that fits — a list marker such as `1.` being no sentence end — where no sentence
+  that fits — a list marker such as `1.`, indented or not, being no sentence end —
+  where no sentence
   ends within the bound at the last whitespace before it, and at the bound itself
   where there is no whitespace, so a word is split only where there is nothing to
   cut at. A reply already within the bound is answered as it is, and the
