@@ -30,6 +30,10 @@ defmodule Elia.Api.Operator do
   # sentences and 400 characters, whichever it reaches first.
   @reply_sentences 3
   @reply_chars 400
+  # EAPI-21: the `…` that marks a cut is inside the bound rather than past it, so
+  # a cut reply's own text has one character less to spend.
+  @reply_mark "…"
+  @reply_room @reply_chars - 1
   # EAPI-21: the marks that close a sentence's own text — a reply that ends a
   # bold or a quoted sentence keeps them with it.
   @closing ["*", "_", "`", "\"", "'", ")", "]", "”", "’"]
@@ -66,11 +70,12 @@ defmodule Elia.Api.Operator do
 
   @doc """
   EAPI-21: what a caller is answered with, whatever the operator wrote — the
-  reply's first sentences within the bound, cut at the end of the last sentence
-  that fits (at a space where no sentence ends within it, and at the bound itself
-  where there is no space) and ending in `…`, so no word is cut in two. A reply
-  already within the bound is answered as it is, and the operator's own chat
-  keeps the whole of what it wrote (EAPI-4).
+  reply's first sentences within the bound, the `…` that marks a cut inside it:
+  cut at the end of the last sentence that fits, at a space where no sentence
+  ends within the bound, and at the bound itself where there is no space, so a
+  word is split only where there is nothing to cut at. A reply already within the
+  bound is answered as it is, and the operator's own chat keeps the whole of what
+  it wrote (EAPI-4).
   """
   @spec bound(binary()) :: binary()
   def bound(reply) when is_binary(reply) do
@@ -81,8 +86,9 @@ defmodule Elia.Api.Operator do
 
   @doc """
   EAPI-4, OPLOG-3: the text is given to the operator, in an entry of the log of
-  its own, and the answer the turn ends with is written into that entry. Answers
-  the status and the words the door it came through is to answer with.
+  its own, and the words it answers with — the bound of EAPI-21 applied — are
+  written into that entry. Answers the status and the words the door it came
+  through is to answer with.
   """
   @spec submit(binary(), :api | :page) :: {non_neg_integer(), binary()}
   def submit(text, source) when is_binary(text) and source in [:api, :page] do
@@ -203,49 +209,64 @@ defmodule Elia.Api.Operator do
       length(sentence_ends(String.graphemes(text))) <= @reply_sentences
   end
 
-  # EAPI-21: the reply cut to the bound, the cut marked with `…`.
+  # EAPI-21: the reply cut to the bound, the cut marked with `…` — which is
+  # inside the bound, so the kept text has room for it.
   defp cut(text) do
     kept = text |> String.slice(0, keep(String.graphemes(text))) |> String.trim_trailing()
 
-    if String.ends_with?(kept, "…"), do: kept, else: kept <> "…"
+    if String.ends_with?(kept, @reply_mark), do: kept, else: kept <> @reply_mark
   end
 
   # EAPI-21: how much of the reply is kept — the end of the third sentence while
-  # it fits, otherwise the last sentence end within the bound. A reply with no
-  # sentence end within it is cut at the last space before the bound, and at the
-  # bound itself where there is no space.
+  # it fits, otherwise the last sentence end within the room the mark leaves. A
+  # reply with no sentence end within it is cut at the last space before that
+  # room, and at the room's end where there is no space.
   defp keep(graphemes) do
     ends = sentence_ends(graphemes)
     third = Enum.at(ends, @reply_sentences - 1)
 
-    if third != nil and third <= @reply_chars do
+    if third != nil and third <= @reply_room do
       third
     else
-      last_within(ends) || space_before(graphemes) || @reply_chars
+      last_within(ends) || space_before(graphemes) || @reply_room
     end
   end
 
-  defp last_within(ends), do: ends |> Enum.filter(&(&1 <= @reply_chars)) |> List.last()
+  defp last_within(ends), do: ends |> Enum.filter(&(&1 <= @reply_room)) |> List.last()
 
   defp space_before(graphemes) do
     graphemes
     |> Enum.with_index(1)
-    |> Enum.filter(fn {grapheme, at} -> at <= @reply_chars and String.trim(grapheme) == "" end)
+    |> Enum.filter(fn {grapheme, at} -> at <= @reply_room and String.trim(grapheme) == "" end)
     |> Enum.map(fn {_grapheme, at} -> at end)
     |> List.last()
   end
 
   # EAPI-21: where a sentence ends — how much of the reply is kept up to and
-  # including each `.`, `!`, `?` or `…` that a space or the reply's end follows.
-  # A markdown reply's closing marks are kept with the sentence rather than cut
-  # off it, so `**Oorzaak.**` ends after its `**`.
+  # including each `.`, `!`, `?` or `…` that a space or the reply's end follows,
+  # a list marker being no sentence end. A markdown reply's closing marks are
+  # kept with the sentence rather than cut off it, so `**Oorzaak.**` ends after
+  # its `**`.
   defp sentence_ends(graphemes) do
     graphemes
     |> Enum.with_index(1)
-    |> Enum.filter(fn {grapheme, _at} -> grapheme in [".", "!", "?", "…"] end)
+    |> Enum.filter(fn {grapheme, at} ->
+      grapheme in [".", "!", "?", "…"] and not list_number?(graphemes, at)
+    end)
     |> Enum.map(fn {_grapheme, at} -> at + closing_run(graphemes, at) end)
     |> Enum.filter(&break_after?(graphemes, &1))
   end
+
+  # EAPI-21: `1.` at the start of a line opens a list item rather than ending a
+  # sentence — a numbered list is one of the shapes a long reply takes.
+  defp list_number?(graphemes, at) do
+    {digits, rest} =
+      graphemes |> Enum.take(at - 1) |> Enum.reverse() |> Enum.split_while(&digit?/1)
+
+    Enum.at(graphemes, at - 1) == "." and digits != [] and (rest == [] or hd(rest) == "\n")
+  end
+
+  defp digit?(grapheme), do: grapheme >= "0" and grapheme <= "9"
 
   defp closing_run(graphemes, at) do
     graphemes |> Enum.drop(at) |> Enum.take_while(&(&1 in @closing)) |> length()

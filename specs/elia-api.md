@@ -82,14 +82,14 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
   what a caller is answered with is cut at the bound of EAPI-21, so the chat's id
   comes first.
 - **EAPI-21** What a caller is answered with is bounded, whatever the operator
-  wrote: at most three sentences and at most 400 characters, cut at the end of
-  the last sentence that fits — or, where no sentence ends within 400 characters,
-  at the last whitespace before that, and at 400 characters where there is no
-  whitespace — a cut reply ending in `…`, so no word is cut in two and no reply
-  longer than the bound reaches a caller. A reply already within the bound is
-  answered as it is, and the operator's chat keeps the whole of what it wrote,
-  which is where the rest of it is read (EAPI-4). Both doors cut it the same way
-  (OPLOG-10).
+  wrote: at most three sentences and at most 400 characters, with the `…` that
+  marks a cut inside that count. A reply is cut at the end of the last sentence
+  that fits — a list marker such as `1.` being no sentence end — where no sentence
+  ends within the bound at the last whitespace before it, and at the bound itself
+  where there is no whitespace, so a word is split only where there is nothing to
+  cut at. A reply already within the bound is answered as it is, and the
+  operator's chat keeps the whole of what it wrote, which is where the rest of it
+  is read (EAPI-4). Both doors cut it the same way (OPLOG-10).
 
 ## Terms
 
@@ -238,8 +238,10 @@ is saved.
   task's own words left out and the bound of EAPI-21 named so the chat's id comes
   first (EAPI-20), and that bound itself: a long reply cut at a sentence end and
   ending in `…`, a short one answered as it is, one with no sentence end within
-  the bound cut at a space, and the whole reply still in the operator's chat
-  (EAPI-21).
+  the bound cut at a space, a numbered list's `1.` no sentence end, the `…` inside
+  the 400 characters, and the whole reply still in the operator's chat (EAPI-21).
+- `test/elia_web/live/operator_live_test.exs` — the page's own text input
+  answered with the bound as well, so both doors cut the same way (EAPI-21).
 - `test/elia/store_test.exs` — the marker's own key (STORE-56): what a save
   writes, what `load_api_marker/1` reads back, and the `nil` it answers for a
   chat that has none.

@@ -198,7 +198,11 @@ defmodule EliaWeb.OperatorLiveTest do
 
   test "the text input gives the operator a command and its answer lands in the log",
        %{conn: conn} do
-    FakeLLM.push(reply("Started a chat about the release notes."))
+    long =
+      "Started chat **`c1`** in the release project, it is at work. The task is the " <>
+        "release notes. It takes a while. Ask me again later."
+
+    FakeLLM.push(reply(long))
 
     {:ok, view, _html} = live(conn, ~p"/operator")
 
@@ -208,9 +212,14 @@ defmodule EliaWeb.OperatorLiveTest do
 
     entry = await_answer("start a chat about the release notes")
 
+    # EAPI-21: the page's own input answers with the bound as the route does — and
+    # the operator's chat keeps the whole of what it wrote, which is where the
+    # rest of it is read (EAPI-4).
+    assert String.ends_with?(entry.reply, "…")
+    assert entry.reply == Elia.Api.Operator.bound(long)
+
     assert entry.source == :page
     assert entry.status == 200
-    assert entry.reply == "Started a chat about the release notes."
 
     # OPLOG-12: the page asked for no token of its own — the route's header never
     # enters this — and the command reached the one long-lived operator chat
@@ -218,10 +227,11 @@ defmodule EliaWeb.OperatorLiveTest do
     assert [_sent] = FakeLLM.requests()
     said = for message <- Agent.snapshot(operator()).messages, do: Message.text_content(message)
     assert "start a chat about the release notes" in said
+    assert long in said
 
     # OPLOG-10: it appears in the log as an entry like any other.
     assert has_element?(view, "#operator-entries li", "start a chat about the release notes")
-    assert has_element?(view, "#operator-entries li", "Started a chat about the release notes.")
+    assert has_element?(view, "#operator-entries li", "Started chat")
     assert has_element?(view, "#operator-entries li", "page")
   end
 

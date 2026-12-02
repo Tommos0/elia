@@ -961,7 +961,7 @@ defmodule Elia.EliaApiTest do
     assert instructions =~ "Keep the reply to a few sentences"
     assert instructions =~ "the caller hears it spoken"
     assert instructions =~ "only its first three sentences or 400 characters"
-    assert instructions =~ "the chat's id and a line, and nothing more"
+    assert instructions =~ "the chat's id first and a line, and nothing more"
     assert instructions =~ "Never repeat the task you gave the chat"
     assert instructions =~ "leave out the reasons and the detail"
   end
@@ -989,11 +989,19 @@ defmodule Elia.EliaApiTest do
     bold = "**Oorzaak.** Nog iets. Derde zin. Vierde zin."
     assert Operator.bound(bold) == "**Oorzaak.** Nog iets. Derde zin.…"
 
+    # A numbered list's `1.` opens an item rather than ending a sentence, so the
+    # cut does not stop at it.
+    rows = "Gedaan:\n1. de spec.\n2. de code.\n3. de tests.\n4. de commit."
+    assert Operator.bound(rows) == "Gedaan:\n1. de spec.\n2. de code.\n3. de tests.…"
+
     # A reply with no sentence end within the bound is cut at the last space
     # before it, never in the middle of a word.
     words = Operator.bound(String.duplicate("woord ", 100))
     assert String.ends_with?(words, "woord…")
-    assert String.length(words) <= 401
+    assert String.length(words) <= 400
+
+    # The `…` marking the cut is inside the 400 characters rather than past them.
+    assert String.length(Operator.bound(String.duplicate("x", 500))) == 400
   end
 
   # EAPI-21: a caller is answered with the bound, and the operator's own chat

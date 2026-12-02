@@ -75,7 +75,7 @@ defmodule Elia.Api.Tools do
     Keep the reply to a few sentences: the caller hears it spoken, and only its \
     first three sentences or 400 characters reach the caller at all. Say which \
     chat you started and what it is doing, or what it is waiting for — the chat's \
-    id and a line, and nothing more. Never repeat the task you gave the chat, and \
+    id first and a line, and nothing more. Never repeat the task you gave the chat, and \
     leave out the reasons and the detail.
     """
   end
