@@ -50,8 +50,8 @@ retry_port_of() { echo $((4002 + partitions + $1 - 1)); }
 # on 2026-12-02 (the `Finished in …` of that run), so the numbers are what a
 # file costs rather than a guess from an older tree. A file not listed gets the
 # default below, so a new file still gets a home without anyone updating this
-# table (SUITE-3). The deploy tests are three files, so that the heaviest one
-# cannot be a floor a partition can never get under.
+# table (SUITE-3). The deploy tests are three files, so that no one of them
+# can be the floor a partition is stuck at.
 weight_of() {
   case "$1" in
     test/elia/agent_test.exs) echo 14600 ;;

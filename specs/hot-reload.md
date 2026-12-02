@@ -98,9 +98,8 @@ server started, before it reloads.
 - `test/elia/deployment_steps_test.exs` and `test/elia/deployment_test.exs` (the
   deploy, hot reload included: available only with Mix loaded, the suite it
   always runs first, the rollback when it fails, the tree it loads, the compile
-  error, the children the running server
-  lacks, the modules a reload purges and the ones it leaves — HOT-2 to HOT-7,
-  HOT-10, HOT-11).
+  error, the children the running server lacks, the modules a reload purges and
+  the ones it leaves — HOT-2 to HOT-7, HOT-10, HOT-11).
 - `test/elia_web/live/settings_live_test.exs` (the page's hot-reload control,
   and a deploy that outlives the page that started it — HOT-2, HOT-5, HOT-7,
   HOT-9, DEPLOY-15).
