@@ -484,14 +484,19 @@ defmodule EliaWeb.RecoveryTest do
   # RECOVER-13: through a proxy that terminates TLS, `https://app.example.com`
   # matches `Host: app.example.com` with `X-Forwarded-Proto: https`, and the
   # first value of a forwarded header is the one that counts.
-  test "a POST through a proxy matches the forwarded origin", %{tree: tree} do
+  test "a POST through a trusted proxy matches the forwarded origin", %{tree: tree} do
     {first, _second} = recorded(tree)
     Runner.subscribe()
+
+    # SOCK-6: the forwarded headers are read because the peer is named as the
+    # proxy — a test connection's peer is the loopback address.
+    proxy = build_conn(:post, "http://app.example.com/recover")
+    trust_proxy(peer(proxy))
 
     # The proxy passes the request on over http, on the server's own port, with
     # the client's scheme and host in the forwarded headers.
     conn =
-      build_conn(:post, "http://app.example.com/recover")
+      proxy
       |> put_req_header("x-forwarded-proto", "https, http")
       |> put_req_header("x-forwarded-host", "app.example.com, inner.example.com")
       |> put_req_header("origin", "https://app.example.com")
@@ -500,6 +505,36 @@ defmodule EliaWeb.RecoveryTest do
     assert html_response(conn, 200)
     assert %{running: %{kind: :rollback, sha: ^first}} = Runner.state()
     assert_receive {:deploy_finished, %{result: {:ok, _message}}}, 120_000
+  end
+
+  # SOCK-6: from a peer that is not a trusted proxy the forwarded headers are
+  # ignored, so a forged one buys nothing and the POST is judged by the address
+  # the server itself saw — `Origin: http://app.example.com` on the host the
+  # request arrived at is same-origin, whatever `X-Forwarded-Proto` claims.
+  test "a forwarded header from a peer that is not trusted is ignored", %{tree: tree} do
+    {first, _second} = recorded(tree)
+    Runner.subscribe()
+
+    accepted =
+      build_conn(:post, "http://app.example.com/recover")
+      |> put_req_header("x-forwarded-proto", "https")
+      |> put_req_header("x-forwarded-host", "app.example.com")
+      |> put_req_header("origin", "http://app.example.com")
+      |> post("/recover", %{"revision" => first, "mode" => "reload"})
+
+    assert html_response(accepted, 200)
+    assert %{running: %{kind: :rollback, sha: ^first}} = Runner.state()
+    assert_receive {:deploy_finished, %{result: {:ok, _message}}}, 120_000
+
+    # And the same forged headers cannot make an https origin of it.
+    forged =
+      build_conn(:post, "http://app.example.com/recover")
+      |> put_req_header("x-forwarded-proto", "https")
+      |> put_req_header("x-forwarded-host", "app.example.com")
+      |> put_req_header("origin", "https://app.example.com")
+      |> post("/recover", %{"revision" => first, "mode" => "reload"})
+
+    assert html_response(forged, 403) =~ "did not come from this app"
   end
 
   # RECOVER-13: a missing, `null`, other-scheme, other-host or other-port origin
@@ -515,8 +550,6 @@ defmodule EliaWeb.RecoveryTest do
       [{"origin", "null"}],
       # Another scheme: the server received http and the origin says https.
       [{"origin", "https://www.example.com"}],
-      # And the other way round: a proxy says the client used https.
-      [{"x-forwarded-proto", "https"}, {"origin", "http://www.example.com"}],
       # Another host.
       [{"origin", "http://elsewhere.example"}],
       # Another port.
@@ -641,6 +674,21 @@ defmodule EliaWeb.RecoveryTest do
 
   # A same-origin request header (RECOVER-13).
   defp put_origin(conn), do: put_req_header(conn, elem(@origin, 0), elem(@origin, 1))
+
+  # SOCK-6: names the peer whose forwarded headers are read, and puts the
+  # configuration back after the test.
+  defp trust_proxy(ip) do
+    previous = Application.get_env(:elia, EliaWeb.TrustedProxy)
+    Application.put_env(:elia, EliaWeb.TrustedProxy, trusted_proxies: [ip])
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:elia, EliaWeb.TrustedProxy, previous),
+        else: Application.delete_env(:elia, EliaWeb.TrustedProxy)
+    end)
+  end
+
+  defp peer(conn), do: conn.remote_ip |> :inet.ntoa() |> to_string()
 
   # A sha no record holds.
   defp sha, do: String.duplicate("a", 40)

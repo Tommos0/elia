@@ -50,6 +50,19 @@ config :elia, Elia.LLM.OpenRouter, api_key: System.get_env("OPENROUTER_API_KEY")
 # rewrites the hostname needs.
 config :elia, EliaWeb.Endpoint, check_origin: EliaWeb.SocketOrigin.check_origin()
 
+# SOCK-6: the peers whose X-Forwarded-Proto and X-Forwarded-Host are read — the
+# proxy an install sits behind, so that a /recover POST's origin (RECOVER-13) and
+# the preview's host (SERVE-5) see the address the browser used. A
+# comma-separated list of addresses and CIDR blocks, empty by default: with
+# nothing named, no forwarded header is read at all.
+config :elia, EliaWeb.TrustedProxy,
+  trusted_proxies:
+    "ELIA_TRUSTED_PROXIES"
+    |> System.get_env("")
+    |> String.split(",")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+
 # PUSH-18: the contact a push service can reach the operator at, which some of
 # them insist on in the VAPID JWT. `mailto:` by default.
 config :elia, Elia.Push, subject: System.get_env("PUSH_SUBJECT")

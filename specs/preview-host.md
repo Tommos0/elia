@@ -34,9 +34,11 @@ through a symlink (EXPL-1, EXPL-2, EXPL-5).
 - **SERVE-4** On any other host the preview serves nothing, so a project's file
   is never served as a document from the app's own origin.
 - **SERVE-5** The request's host is the `Host` header, the first
-  `X-Forwarded-Host` value, or the server's own view of the request, with a
-  missing port meaning the default port of that scheme (RECOVER-13's rule), so a
-  proxy that terminates TLS and rewrites the hostname reaches the preview.
+  `X-Forwarded-Host` value where SOCK-6 lets it be read (the peer is a trusted
+  proxy), or the server's own view of the request, with a missing port meaning
+  the default port of that scheme (RECOVER-13's rule), so a proxy that
+  terminates TLS and rewrites the hostname reaches the preview — and a client
+  that is not that proxy cannot claim the host.
 
 ### What it serves
 

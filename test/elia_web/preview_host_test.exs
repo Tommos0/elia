@@ -58,12 +58,18 @@ defmodule EliaWeb.PreviewHostTest do
     :ok = Projects.set_default(open_project.id)
     :ok = set_host(@host)
 
+    # SOCK-6: `preview/2` sends the host in `x-forwarded-host`, the way a proxy in
+    # front of the app does, so this file's peer — the loopback address of a test
+    # connection — is a trusted proxy throughout.
+    set_trusted_proxies(["127.0.0.1", "::1"])
+
     on_exit(fn ->
       Settings.delete(:default_project)
       Projects.delete(open_project.id)
       Projects.delete(parts_project.id)
       Projects.delete(plain_project.id)
       set_host(nil)
+      set_trusted_proxies([])
       File.rm_rf!(open)
       File.rm_rf!(parts)
       File.rm_rf!(plain)
@@ -82,6 +88,10 @@ defmodule EliaWeb.PreviewHostTest do
 
   defp set_host(nil), do: Application.delete_env(:elia, EliaWeb.PreviewHost)
   defp set_host(host), do: Application.put_env(:elia, EliaWeb.PreviewHost, host: host)
+
+  # SOCK-6: the peers whose forwarded headers are read.
+  defp set_trusted_proxies(entries),
+    do: Application.put_env(:elia, EliaWeb.TrustedProxy, trusted_proxies: entries)
 
   defp preview(conn, host \\ @host), do: put_req_header(conn, "x-forwarded-host", host)
 
@@ -257,6 +267,20 @@ defmodule EliaWeb.PreviewHostTest do
       |> get(at(slug, "/page.html"))
 
     assert wrong_port.status == 404
+  end
+
+  # SOCK-6: a host forwarded by a peer that is not a trusted proxy is ignored,
+  # so a client cannot claim the preview's host by sending one.
+  test "a host forwarded by a peer that is not trusted is ignored", %{conn: conn, slug: slug} do
+    set_trusted_proxies([])
+
+    forged =
+      conn
+      |> preview()
+      |> put_req_header("x-forwarded-proto", "https")
+      |> get(at(slug, "/page.html"))
+
+    assert forged.status == 404
   end
 
   # SERVE-12: the validators a browser revalidates by.

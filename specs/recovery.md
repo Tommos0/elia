@@ -56,13 +56,15 @@ what the Settings page's own rollback control does (CONF-23).
   follow it.
 - **RECOVER-13** A POST is same-origin or it is refused: the origin rule
   RECOVER-9 stated, revived. The origin's scheme is the first `X-Forwarded-Proto`
-  value if present, otherwise the scheme the server received; its host and port
-  are any of the `Host` header, the first `X-Forwarded-Host` value, or the
-  server's own view of the request, with a missing port meaning the default port
-  of that scheme. Through a proxy that terminates TLS,
-  `https://app.example.com` therefore matches `Host: app.example.com` with
-  `X-Forwarded-Proto: https`. A missing, `null`, other-scheme, other-host or
-  other-port origin gets a 403 and nothing runs.
+  value where that header is read (SOCK-6: the peer is a trusted proxy), and
+  otherwise the scheme the server received; its host and port are any of the
+  `Host` header, the first `X-Forwarded-Host` value where the same rule lets it
+  be read, or the server's own view of the request, with a missing port meaning
+  the default port of that scheme. Through a proxy that terminates TLS and is
+  named in `ELIA_TRUSTED_PROXIES`, `https://app.example.com` therefore matches
+  `Host: app.example.com` with `X-Forwarded-Proto: https`; from a peer that is
+  not, a forwarded header buys nothing. A missing, `null`, other-scheme,
+  other-host or other-port origin gets a 403 and nothing runs.
 - **RECOVER-14** Any method other than `GET` and `POST` gets a 405. A POST
   naming a revision that is not in the record (DEPLOY-25) gets a 400 and nothing
   runs, and one while an operation runs is refused with a 409 and a message

@@ -360,18 +360,20 @@ defmodule EliaWeb.Recovery do
     _error -> nil
   end
 
-  # The scheme the request arrived on: the first `X-Forwarded-Proto` value when a
-  # proxy put one there, else the scheme the server received.
+  # SOCK-6, RECOVER-13: the scheme the request arrived on — the first
+  # `X-Forwarded-Proto` value when a trusted proxy put one there, else the scheme
+  # the server received.
   defp request_scheme(conn) do
-    case first_value(conn, "x-forwarded-proto") do
+    case EliaWeb.TrustedProxy.header(conn, "x-forwarded-proto") do
       nil -> to_string(conn.scheme)
       scheme -> String.downcase(scheme)
     end
   end
 
-  # The host and port the request may have arrived on: the `Host` header, the
-  # first `X-Forwarded-Host` value, and the server's own view of the request. A
-  # view without a port has that scheme's default.
+  # SOCK-6, RECOVER-13: the host and port the request may have arrived on — the
+  # `Host` header, the first `X-Forwarded-Host` value when a trusted proxy put
+  # one there, and the server's own view of the request. A view without a port
+  # has that scheme's default.
   defp request_hosts(conn) do
     conn
     |> views()
@@ -389,7 +391,7 @@ defmodule EliaWeb.Recovery do
   defp views(conn) do
     [
       authority(first_value(conn, "host")),
-      authority(first_value(conn, "x-forwarded-host")),
+      authority(EliaWeb.TrustedProxy.header(conn, "x-forwarded-host")),
       {conn.host, conn.port}
     ]
   end

@@ -163,14 +163,15 @@ defmodule EliaWeb.PreviewHost do
   defp etag(file), do: ~s("#{file.size}-#{file.mtime}")
 
   # SERVE-5: the request's host, read the way RECOVER-13 reads a request's
-  # origin — any of the `Host` header, the first `X-Forwarded-Host` value or the
-  # server's own view of the request, with a missing port meaning the default
-  # port of the scheme (the first `X-Forwarded-Proto` value, else the one the
+  # origin — any of the `Host` header, the first `X-Forwarded-Host` value where
+  # SOCK-6 lets it be read, or the server's own view of the request, with a
+  # missing port meaning the default port of the scheme (the first
+  # `X-Forwarded-Proto` value where SOCK-6 lets that be read, else the one the
   # request arrived with).
   defp requested_host(conn) do
     [
       first_header(conn, "host"),
-      first_header(conn, "x-forwarded-host"),
+      EliaWeb.TrustedProxy.header(conn, "x-forwarded-host"),
       "#{conn.host}:#{conn.port}"
     ]
     |> Enum.find_value(&normalise(&1, scheme(conn)))
@@ -184,7 +185,7 @@ defmodule EliaWeb.PreviewHost do
   end
 
   defp scheme(conn) do
-    case first_header(conn, "x-forwarded-proto") do
+    case EliaWeb.TrustedProxy.header(conn, "x-forwarded-proto") do
       nil -> conn.scheme |> Atom.to_string()
       proto -> String.downcase(proto)
     end
