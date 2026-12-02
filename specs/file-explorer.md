@@ -227,14 +227,16 @@ and it leaves everything outside the code pane alone.
   (`#file-gutter`) and the content (`#file-content`) of the pane in view, so
   the file's path, size, line count and mode control (EXPL-8, EXPL-33), the
   listing beside it and the rest of the page stay at the app's own size. A
-  zoomed pane still scrolls rather than wraps (EXPL-8), and raw mode (EXPL-32)
-  has no zoom, since what it shows is not the viewer's text.
+  zoomed pane still scrolls rather than wraps (EXPL-8), and its line spacing
+  follows the size rather than the app's own. Raw mode (EXPL-32) has no zoom.
 - **EXPL-36** The zoom is the browser's own preference, kept in `localStorage`
   under `elia:file-font-size` as whole pixels, so no request carries it to the
-  server and no key of the settings database holds it (CONF-32). A click
-  applies it at once, with no round trip to the server, and the files the page
-  opens afterwards and a page loaded again show it. A stored value that is
-  missing, not a number or outside 8 to 24 is read as 13px.
+  server and no key of the settings database holds it (CONF-32). The stored
+  size is applied before the page is first painted, so no page is drawn at one
+  size and then jumps to another (CONF-33). A click applies it at once, with no
+  round trip to the server, and the files the page opens afterwards and a page
+  loaded again show it. A stored value that is missing, not a number or outside
+  8 to 24 is read as 13px.
 
 ### Syntax highlighting
 
@@ -280,7 +282,14 @@ always sends the plain text, so the socket payload doesn't grow.
 
 ## Stored data
 
-Nothing stored changes. A project's `folder` is stored as the path it was
+The code view's zoom is stored by the browser and not by the app: the
+`localStorage` key `elia:file-font-size` holds the size in whole pixels
+(EXPL-36), as `elia:ui-scale` holds the UI scale (CONF-32), so no file, settings
+key (CONF-1) or session holds it. It is backward compatible and needs no
+migration: a browser without the key, or with one this version cannot read as a
+size in range, opens at 13px (EXPL-36).
+
+A project's `folder` is stored as the path it was
 registered with (PROJ-2), symlink and all, and is never rewritten: the link is
 followed when the root is browsed, not when the project is saved or read. An
 existing project whose folder is a symlink therefore browses as it is, and no
@@ -294,7 +303,8 @@ parameter the URL carries rather than anything stored.
 what the browser renders of a file, EXPL-31), `EliaWeb.FilesLive` (which
 workspace it browses, EXPL-15 - EXPL-18 and EXPL-29, the preview it shows,
 EXPL-22 - EXPL-26, the mode in view and the raw pane, EXPL-30, EXPL-32, EXPL-33,
-and the line in view, EXPL-27),
+the code view's zoom and its `.CodeZoom` hook, EXPL-34, EXPL-36, and the line in
+view, EXPL-27),
 `EliaWeb.FilesScope` (the workspace a page and a raw URL name, EXPL-15,
 EXPL-17), `EliaWeb.Layouts` (the header's switcher on this page, EXPL-29),
 `EliaWeb.FilesRawController` (the bytes a
@@ -302,7 +312,10 @@ raw view is made of, EXPL-24), `Elia.Deploy` (a chat's workspace, EXPL-17),
 `EliaWeb.FileLinks` (the links that
 open a chat's own workspace, FLINK),
 the `Highlight` hook in `assets/js/highlight.js` (EXPL-13, and EXPL-27's mark
-and scroll, after the highlighting so the mark survives it), and
+and scroll, after the highlighting so the mark survives it),
+the head script in `lib/elia_web/components/layouts/root.html.heex` (the code
+size applied before the first paint, EXPL-36) with the `--elia-code-size`
+property in `assets/css/app.css` (EXPL-35), and
 highlight.js vendored in `assets/vendor/highlight/` (BSD-3-Clause).
 
 ## Tests
@@ -318,7 +331,7 @@ highlight.js vendored in `assets/vendor/highlight/` (BSD-3-Clause).
   mode in view and the default mode of each kind, the raw pane and the control
   that switches it, the line in view and a line it can't use —
   EXPL-6 to EXPL-10, EXPL-12, EXPL-13, EXPL-15 to EXPL-21, EXPL-23, EXPL-25 to
-  EXPL-28, EXPL-29, EXPL-30, EXPL-32, EXPL-33).
+  EXPL-28, EXPL-29, EXPL-30, EXPL-32, EXPL-33, EXPL-34, EXPL-35).
 - `test/elia_web/controllers/files_raw_test.exs` (the bytes of a file the
   browser renders, its content type and headers, the policy a script-carrying
   kind is served under, the revalidation it answers, and every refusal —

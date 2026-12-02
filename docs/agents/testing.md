@@ -150,8 +150,9 @@ Playwright.
   repeated — re-run it before chasing the page.
 - `value/2` — what an expression in the page comes to — is not part of
   `PhoenixTest.Playwright`, and neither is a `wait_until`: a browser test file
-  defines its own, as `ui_scale_test.exs` and `files_line_test.exs` do. Copy
-  the two helpers from there rather than hunting for an import.
+  defines its own — `value/2` in `ui_scale_test.exs`, `wait_until/4` in
+  `files_line_test.exs`. Copy the one you need from there rather than hunting
+  for an import.
 - A hook that mounts on the page is not there when `visit` returns, so a test
   that clicks one waits first — on something the same mount pass leaves behind
   (`#file-content span[class^="hljs-"]` for the highlighting hook), or on the
@@ -481,7 +482,10 @@ excluded`). Run that one yourself instead:
   project names reach a chat's shell command". Each of those passes alone and in
   a partition, so chase a failure in `bin/test` rather than trusting the one-VM
   run, whose files share one workspace and one settings database (SUITE-1,
-  SUITE-11).
+  SUITE-11). The two `LogsLiveTest` log tests have since failed the same way in
+  partition 1 of a full `bin/test` run — the operator log is shared, so a
+  concurrent test's line is what their count sees — and the run passed when it
+  was repeated.
 - The suite runs with the host's jail off (`config/test.exs`), and
   `Elia.Net.available?/1` is `Elia.Shell.jailed?/1 and Proxy.available?/1` — so a
   test that wants the *allowlisted* branch of NET-1's default (a chat whose file

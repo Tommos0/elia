@@ -38,37 +38,43 @@ defmodule EliaWeb.Browser.FilesZoomTest do
   test "the buttons size the code and nothing else", %{conn: conn} do
     conn = conn |> visit(files_url("#{@dir}/sample.ex")) |> mounted()
 
-    assert value(conn, code_size()) == 13
+    assert value(conn, sizes()) == %{"pane" => 13, "gutter" => 13, "content" => 13}
     assert value(conn, readout()) == "13px"
+
     header = value(conn, header_size())
+    listing = value(conn, listing_size())
 
     conn = click(conn, "#file-zoom-out")
 
-    assert value(conn, code_size()) == 12
+    # EXPL-35: the pane, its gutter and the text itself are the code's size...
+    assert value(conn, sizes()) == %{"pane" => 12, "gutter" => 12, "content" => 12}
     assert value(conn, readout()) == "12px"
 
     # EXPL-36: the browser's own store, and nothing sent to the server.
     assert value(conn, "localStorage.getItem('elia:file-font-size')") == "12"
 
-    # EXPL-35: the file's path and size in the header are the app's own size,
-    # not the code's.
+    # ...while the file's path and size in the header, and the listing beside
+    # the pane, are the app's own size.
     assert value(conn, header_size()) == header
+    assert value(conn, listing_size()) == listing
 
     # EXPL-34: four more steps reach the bottom of the range, where the button
     # that would go further is disabled and the one that goes back is not.
     conn = Enum.reduce(1..4, conn, fn _, conn -> click(conn, "#file-zoom-out") end)
 
-    assert value(conn, code_size()) == 8
+    assert value(conn, content_size()) == 8
     assert value(conn, readout()) == "8px"
     assert value(conn, "document.querySelector('#file-zoom-out').disabled") == true
     assert value(conn, "document.querySelector('#file-zoom-in').disabled") == false
     assert value(conn, "localStorage.getItem('elia:file-font-size')") == "8"
 
-    # EXPL-36: a page loaded again shows the size the browser kept.
+    # EXPL-36: a page loaded again shows the size the browser kept, and what
+    # applies it is the head's own inline script rather than the bundle.
     conn = conn |> visit(files_url("#{@dir}/sample.ex")) |> mounted()
 
-    assert value(conn, code_size()) == 8
+    assert value(conn, content_size()) == 8
     assert value(conn, readout()) == "8px"
+    assert value(conn, head_applies_it?())
   end
 
   # EXPL-34, EXPL-36: 24px is the other end of the range, and a stored size
@@ -79,22 +85,25 @@ defmodule EliaWeb.Browser.FilesZoomTest do
       |> visit(files_url("#{@dir}/sample.ex"))
       |> store("23")
       |> visit(files_url("#{@dir}/sample.ex"))
+      |> mounted()
 
-    conn = mounted(conn)
-
-    assert value(conn, code_size()) == 23
+    assert value(conn, content_size()) == 23
     assert value(conn, readout()) == "23px"
 
     conn = click(conn, "#file-zoom-in")
 
-    assert value(conn, code_size()) == 24
+    assert value(conn, content_size()) == 24
     assert value(conn, "document.querySelector('#file-zoom-in').disabled") == true
     assert value(conn, "document.querySelector('#file-zoom-out').disabled") == false
 
     for stored <- ["nonsense", "40", "0", ""] do
-      conn = conn |> store(stored) |> visit(files_url("#{@dir}/sample.ex")) |> mounted()
+      conn =
+        conn
+        |> store(stored)
+        |> visit(files_url("#{@dir}/sample.ex"))
+        |> mounted()
 
-      assert value(conn, code_size()) == 13,
+      assert value(conn, content_size()) == 13,
              "a stored size of #{inspect(stored)} was applied"
 
       assert value(conn, readout()) == "13px"
@@ -121,22 +130,47 @@ defmodule EliaWeb.Browser.FilesZoomTest do
   defp store(conn, value),
     do: evaluate(conn, "localStorage.setItem('elia:file-font-size', #{inspect(value)})")
 
-  # EXPL-34: the size the code pane is drawn at.
-  defp code_size,
-    do: "parseFloat(getComputedStyle(document.querySelector('#file-pane')).fontSize)"
+  # EXPL-35: the size of the code — the pane it sits in, its gutter and the
+  # text — which the zoom control changes.
+  defp sizes do
+    """
+    (() => {
+      const size = (el) => parseFloat(getComputedStyle(document.querySelector(el)).fontSize)
+      return {
+        pane: size('#file-pane'),
+        gutter: size('#file-gutter'),
+        content: size('#file-content'),
+      }
+    })()
+    """
+  end
 
-  # EXPL-35: the size the rest of the page is drawn at — the file's path.
+  defp content_size,
+    do: "parseFloat(getComputedStyle(document.querySelector('#file-content')).fontSize)"
+
+  # EXPL-35: what the zoom must leave alone — the file's path in the header,
+  # and the listing beside the pane.
   defp header_size,
     do: "parseFloat(getComputedStyle(document.querySelector('#file-path')).fontSize)"
 
+  defp listing_size,
+    do: "parseFloat(getComputedStyle(document.querySelector('[data-entry]')).fontSize)"
+
   defp readout, do: "document.querySelector('#file-zoom-value').textContent.trim()"
 
-  # What an expression in the page comes to, for the assertions above.
-  defp value(conn, expression) do
-    test = self()
-    evaluate(conn, expression, fn result -> send(test, {:value, result}) end)
-    assert_receive {:value, result}
-    result
+  # EXPL-36: what applies the size is the head's own inline script, which runs
+  # as the page is parsed, rather than the bundle the page defers, which runs
+  # only once the page has been parsed and a hook of it later still. That is
+  # what leaves no page drawn at one size and jumping to another.
+  defp head_applies_it? do
+    """
+    (() => {
+      const scripts = Array.from(document.head.querySelectorAll('script'))
+      const size = scripts.find(s => !s.src && s.textContent.includes('elia:file-font-size'))
+      const bundle = scripts.find(s => s.src && s.src.includes('/assets/js/app.js'))
+      return !!size && !!bundle && bundle.defer
+    })()
+    """
   end
 
   # The zoom control is a hook, so the readout and the buttons are the page's
@@ -149,6 +183,14 @@ defmodule EliaWeb.Browser.FilesZoomTest do
       "!!document.querySelector('#file-content span[class^=\"hljs-\"]')",
       "the page's hooks never mounted (EXPL-34)"
     )
+  end
+
+  # What an expression in the page comes to, for the assertions above.
+  defp value(conn, expression) do
+    test = self()
+    evaluate(conn, expression, fn result -> send(test, {:value, result}) end)
+    assert_receive {:value, result}
+    result
   end
 
   # A promise the page resolves: the expression is evaluated until it is truthy
