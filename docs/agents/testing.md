@@ -465,6 +465,15 @@ excluded`). Run that one yourself instead:
   `test/elia/tasks_test.exs`'s "a parent starts a sub-task, goes on, and collects
   its result": each failed once in a full run on a busy machine (a different
   file each time) and passed alone.
+- A plain `mix test` is not the gate, and it does not agree with one: it runs
+  every file in one VM and one workspace, where a full run on a busy machine
+  failed `LogsLiveTest`'s two log tests ("lists captured entries newest first"
+  and "updates live as new entries arrive") and, in a second run that day,
+  `ShellTest`'s two `capped run` tests and `AgentTest`'s "the directories a
+  project names reach a chat's shell command". Each of those passes alone and in
+  a partition, so chase a failure in `bin/test` rather than trusting the one-VM
+  run, whose files share one workspace and one settings database (SUITE-1,
+  SUITE-11).
 - The suite runs with the host's jail off (`config/test.exs`), and
   `Elia.Net.available?/1` is `Elia.Shell.jailed?/1 and Proxy.available?/1` — so a
   test that wants the *allowlisted* branch of NET-1's default (a chat whose file
