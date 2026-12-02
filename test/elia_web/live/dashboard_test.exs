@@ -32,7 +32,7 @@ defmodule EliaWeb.DashboardTest do
     end
   end
 
-  # DASH-15, TERM-41: the "Recent chats" row and the "Continue" card's chat mark
+  # UI-111, TERM-41: the "Recent chats" row and the "Continue" card's chat mark
   # a chat whose terminal is running, and drop the mark when that terminal ends;
   # a row whose chat has none shows nothing.
   @tag skip: if(Terminal.available?(), do: false, else: "tmux is not installed")
@@ -57,7 +57,7 @@ defmodule EliaWeb.DashboardTest do
     end)
   end
 
-  # DASH-16, ISOL-41: the "Continue" card's chat, a "Needs attention" row and a
+  # UI-115, ISOL-41: the "Continue" card's chat, a "Needs attention" row and a
   # "Recent chats" row mark a chat whose jail is off, and a row whose chat is
   # jailed shows nothing; the mark follows the setting's announcement.
   test "the rows mark a chat whose jail is off", %{conn: conn} do
@@ -85,7 +85,7 @@ defmodule EliaWeb.DashboardTest do
       refute has_element?(view, "#recent-jail-#{unjailed}")
       refute has_element?(view, "#continue-jail")
 
-      # DASH-16: the rows gain the mark the same way, from the setting turned
+      # UI-115: the rows gain the mark the same way, from the setting turned
       # back off — the "Continue" card's chat, a "Needs attention" row and a
       # "Recent chats" row.
       :ok = Store.save(unjailed, [Message.user("jail off")], jail: false)

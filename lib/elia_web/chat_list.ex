@@ -10,7 +10,7 @@ defmodule EliaWeb.ChatList do
   and both draw it from the state this module holds, so the two cannot drift
   apart. A chat's row itself — the link, the menu a long press opens and the box
   a name is typed in — is `EliaWeb.ChatRowMenu`'s markup, drawn here and by the
-  header's active chats (UI-103, UI-104, ACTIVE-8). Its `on_mount/4` runs for every page of the live session (see
+  header's active chats (UI-103, UI-104, UI-103). Its `on_mount/4` runs for every page of the live session (see
   `EliaWeb.Router`), which is what gives a page the drawer and its button
   without any wiring of its own.
 
@@ -22,7 +22,7 @@ defmodule EliaWeb.ChatList do
   use EliaWeb, :html
 
   # UI-103, UI-104: the row itself — its menu and the box a name is typed
-  # in — is the shared one, drawn by the header's active chats too (ACTIVE-8).
+  # in — is the shared one, drawn by the header's active chats too (UI-103).
   alias EliaWeb.{ChatRowMenu, ChatStatus}
 
   import Phoenix.LiveView,
@@ -680,7 +680,7 @@ defmodule EliaWeb.ChatList do
       )
 
     ~H"""
-    <%!-- UI-64, UI-103, UI-104, ACTIVE-8, ACTIVE-9: the list's row is the shared
+    <%!-- UI-64, UI-103, UI-104, UI-103, ACTIVE-9: the list's row is the shared
     one (EliaWeb.ChatRowMenu) — its link here, and the menu the row opens on a
     long press, a right-click or the keyboard, which is the one place a chat is
     deleted from (UI-64), and the box a name is typed in while the row is being

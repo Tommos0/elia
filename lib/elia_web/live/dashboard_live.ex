@@ -28,7 +28,7 @@ defmodule EliaWeb.DashboardLive do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Agent.subscribe_activity()
-      # DASH-15, TERM-41: a chat's terminal starting or ending.
+      # UI-111, TERM-41: a chat's terminal starting or ending.
       Elia.Terminal.subscribe_activity()
       :timer.send_interval(@stats_tick, :stats)
       :timer.send_interval(@time_tick, :tick)
@@ -52,7 +52,7 @@ defmodule EliaWeb.DashboardLive do
   # built again without it (ACTIVE-7).
   def handle_info({:chat_deleted, _id}, socket), do: {:noreply, refresh(socket)}
 
-  # DASH-15, TERM-41: a chat's terminal started running or ended. Its rows are
+  # UI-111, TERM-41: a chat's terminal started running or ended. Its rows are
   # built from the ids, so they are built again — the cards are cheap to build
   # and a terminal starts or ends far less often than a turn changes status.
   def handle_info({:chat_terminal, _id, _running?}, socket), do: {:noreply, refresh(socket)}
@@ -96,7 +96,7 @@ defmodule EliaWeb.DashboardLive do
     paused = Agent.paused()
     running = Agent.running()
     resume = Store.latest()
-    # DASH-15, TERM-41: the chats whose terminal is running.
+    # UI-111, TERM-41: the chats whose terminal is running.
     terminals = Elia.Terminal.running_ids()
     {attention, more} = attention_rows(chats, awaiting, paused, names, terminals)
 
@@ -150,7 +150,7 @@ defmodule EliaWeb.DashboardLive do
       project: Map.get(names, chat.project_id, "Elia"),
       reason_key: reason_key,
       reason: reason,
-      # DASH-15, TERM-41: whether its terminal is running.
+      # UI-111, TERM-41: whether its terminal is running.
       terminal: chat.id in terminals,
       # ISOL-41, UI-115: whether its jail is off (STORE-26).
       jail: Store.load_jail(chat.id) == false
@@ -297,7 +297,7 @@ defmodule EliaWeb.DashboardLive do
         class="mt-3 flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-base-200"
       >
         <ChatStatus.status_icon id="continue-status" status={@status} />
-        <%!-- DASH-15: the mark a running terminal gets. --%>
+        <%!-- UI-111: the mark a running terminal gets. --%>
         <ChatStatus.terminal_mark :if={@terminal} id="continue-terminal" />
         <%!-- ISOL-41, UI-115: the mark a chat whose jail is off gets. --%>
         <ChatStatus.jail_mark :if={@jail} id="continue-jail" />

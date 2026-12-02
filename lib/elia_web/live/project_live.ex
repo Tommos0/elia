@@ -167,7 +167,7 @@ defmodule EliaWeb.ProjectLive do
   def handle_info({:chat_deleted, _id}, socket), do: {:noreply, refresh(socket)}
 
   # PROJ-52, UI-34: the relative times keep up with the clock.
-  # PROJ-59, TERM-41: a chat's terminal started running or ended, so its row
+  # UI-111, TERM-41: a chat's terminal started running or ended, so its row
   # shows the mark or drops it — nothing else on the page changed.
   def handle_info({:chat_terminal, id, running?}, socket) do
     {:noreply,
@@ -221,7 +221,7 @@ defmodule EliaWeb.ProjectLive do
   defp watch(socket) do
     if connected?(socket) and !socket.assigns[:watching] do
       Agent.subscribe_activity()
-      # PROJ-59, TERM-41: a chat's terminal starting or ending.
+      # UI-111, TERM-41: a chat's terminal starting or ending.
       Elia.Terminal.subscribe_activity()
       :timer.send_interval(@time_tick, :tick)
       assign(socket, watching: true)
@@ -241,9 +241,9 @@ defmodule EliaWeb.ProjectLive do
       chats: page,
       more_chats: more != [],
       now: DateTime.utc_now(),
-      # PROJ-59, TERM-41: the chats whose terminal is running.
+      # UI-111, TERM-41: the chats whose terminal is running.
       terminals: Elia.Terminal.running_ids(),
-      # PROJ-64, ISOL-41: the chats whose jail is off, read with the page.
+      # UI-115, ISOL-41: the chats whose jail is off, read with the page.
       jails: for(chat <- chats, Elia.Store.load_jail(chat.id) == false, do: chat.id),
       marks: %{
         awaiting: Agent.awaiting_approval(),
@@ -455,7 +455,7 @@ defmodule EliaWeb.ProjectLive do
                     id={"project-chat-status-#{chat.id}"}
                     status={ChatStatus.for_chat(chat, @marks)}
                   />
-                  <%!-- PROJ-59: the mark a running terminal gets. --%>
+                  <%!-- UI-111: the mark a running terminal gets. --%>
                   <ChatStatus.terminal_mark
                     :if={chat.id in @terminals}
                     id={"project-chat-terminal-#{chat.id}"}

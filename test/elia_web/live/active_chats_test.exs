@@ -144,7 +144,7 @@ defmodule EliaWeb.ActiveChatsTest do
       refute has_element?(view, "#active-chat-#{oldest}")
 
       # `data-row-chat` is one per row, so this counts the rows the menu drew
-      # (the rows carry ids of their own, ACTIVE-8).
+      # (the rows carry ids of their own, UI-103).
       assert render(view) |> String.split("data-row-chat=") |> length() == 51
     end)
   end
@@ -213,7 +213,7 @@ defmodule EliaWeb.ActiveChatsTest do
     end)
   end
 
-  # ACTIVE-8, ACTIVE-9, ACTIVE-10: a row of the header's menu is a chat's own
+  # UI-103, UI-104, ACTIVE-9: a row of the header's menu is a chat's own
   # row — the shared one (EliaWeb.ChatRowMenu), whose menu a long press opens —
   # in the markup and shut from the first render, under the control's own ids,
   # with the two entries a chat row's menu has in the same order (UI-103, UI-64).
@@ -227,7 +227,7 @@ defmodule EliaWeb.ActiveChatsTest do
       {:ok, view, _html} = live(conn, ~p"/sessions")
       view |> element("#active-chats-toggle") |> render_click()
 
-      # ACTIVE-8: the row is the shared one — the hook that opens its menu on a
+      # UI-103: the row is the shared one — the hook that opens its menu on a
       # long press, a right-click or the keyboard — and the menu is in the row's
       # markup from the first render, shut, and never patched by the server.
       assert has_element?(
@@ -257,7 +257,7 @@ defmodule EliaWeb.ActiveChatsTest do
                  "[data-confirm*='Second chat']"
              )
 
-      # ACTIVE-10: Rename puts the box in that row — the chat's title in it, all
+      # UI-104: Rename puts the box in that row — the chat's title in it, all
       # of it selected and focused by the hook — and the row's link is not
       # rendered while it is there.
       view |> element("#active-rename-chat-#{second}") |> render_click()
@@ -281,7 +281,7 @@ defmodule EliaWeb.ActiveChatsTest do
       assert Elia.Store.load_title(second) == "Named from the header"
       assert Elia.Store.title_by(second) == "user"
 
-      # ACTIVE-10: the Cancel button leaves the row as it was, saving nothing,
+      # UI-104: the Cancel button leaves the row as it was, saving nothing,
       # and so does a name that is blank once trimmed (TITLE-2).
       view |> element("#active-rename-chat-#{second}") |> render_click()
       view |> element("#active-cancel-rename-#{second}") |> render_click()
@@ -335,7 +335,7 @@ defmodule EliaWeb.ActiveChatsTest do
     end)
   end
 
-  # ACTIVE-10: the header's box is the header's own. A page with both copies of
+  # UI-104: the header's box is the header's own. A page with both copies of
   # a chat's row — a chat page, whose sidebar lists the same chat — renames the
   # chat in the row the box was opened in, and the other shows the chat as it
   # was (UI-104).
@@ -357,10 +357,10 @@ defmodule EliaWeb.ActiveChatsTest do
       refute has_element?(view, "#chat-rename-#{other}")
 
       # The name typed in the header's box renames that chat: the header's row
-      # shows it (ACTIVE-10) and the chat's own title is the name from then on
+      # shows it (UI-104) and the chat's own title is the name from then on
       # (TITLE-8). The sidebar's row of the same chat keeps its link rather than
       # a box of its own — what is renamed is the chat, and which row a box is in
-      # is each copy's own (UI-104, ACTIVE-10).
+      # is each copy's own (UI-104, UI-104).
       view
       |> form("#active-rename-form-#{other}", %{"title" => "Renamed from the header"})
       |> render_submit()
@@ -399,7 +399,7 @@ defmodule EliaWeb.ActiveChatsTest do
     end)
   end
 
-  # ACTIVE-13, TERM-41: a row whose chat has a terminal running shows the
+  # UI-111, TERM-41: a row whose chat has a terminal running shows the
   # terminal mark, and drops it when that terminal ends; a row whose chat has
   # none shows nothing.
   @tag skip: if(Terminal.available?(), do: false, else: "tmux is not installed")
@@ -422,7 +422,7 @@ defmodule EliaWeb.ActiveChatsTest do
     end)
   end
 
-  # ACTIVE-14, ISOL-41: a row whose chat is unjailed shows the unjailed mark,
+  # UI-115, ISOL-41: a row whose chat is unjailed shows the unjailed mark,
   # and one whose chat is jailed shows nothing; the mark follows the setting's
   # announcement while the menu is open.
   test "a row marks a chat whose jail is off", %{conn: conn} do
@@ -444,7 +444,7 @@ defmodule EliaWeb.ActiveChatsTest do
       assert has_element?(view, "#active-chat-#{unjailed}")
       refute has_element?(view, "#active-chats-jail-#{unjailed}")
 
-      # ACTIVE-14: it gains the mark the same way, from the setting turned back
+      # UI-115: it gains the mark the same way, from the setting turned back
       # off.
       :ok = Store.save(unjailed, [], title: "Not jailed", jail: false)
       announce_jail(unjailed, false)

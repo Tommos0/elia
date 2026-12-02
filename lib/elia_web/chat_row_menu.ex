@@ -1,6 +1,6 @@
 defmodule EliaWeb.ChatRowMenu do
   @moduledoc """
-  A chat's own row and the menu it opens (UI-103, UI-104, ACTIVE-8, ACTIVE-9).
+  A chat's own row and the menu it opens (UI-103, UI-104, UI-103, ACTIVE-9).
 
   Two places draw a chat's row — the chat list (`EliaWeb.ChatList`, its sidebar
   and the drawer every other page opens) and the header's active chats
@@ -22,7 +22,7 @@ defmodule EliaWeb.ChatRowMenu do
   use EliaWeb, :html
 
   # UI-103, UI-104, UI-109: the events a row's menu and its box send. The chat
-  # list's are the default, and the header's rows name their own (ACTIVE-10), so
+  # list's are the default, and the header's rows name their own (UI-104), so
   # a rename started in one is not taken for a rename started in the other. The
   # done entry is the list's own event however the row is drawn (UI-110,
   # ACTIVE-12), since the flag it sets is the chat's and not the row's.
@@ -54,14 +54,14 @@ defmodule EliaWeb.ChatRowMenu do
 
   attr :events, :map,
     default: @events,
-    doc: "the events the row's menu and its box send (UI-103, UI-104, ACTIVE-10)"
+    doc: "the events the row's menu and its box send (UI-103, UI-104, UI-104)"
 
   slot :inner_block, required: true, doc: "the row's link, drawn by the caller (UI-4)"
 
   @doc """
-  UI-103, UI-104, UI-109, ACTIVE-8 to ACTIVE-10: a chat's row — the link the
-  caller draws in the slot, the box a name is typed in while the row is being
-  renamed, and the menu the row opens, with the gesture that opens it. `status`
+  UI-103, UI-104, UI-109: a chat's row — the link the caller draws in the slot,
+  the box a name is typed in while the row is being renamed, and the menu the
+  row opens, with the gesture that opens it. `status`
   is the status the row's own indicator shows (`EliaWeb.ChatStatus`), which is
   what the menu's done entry is offered by (UI-109).
   """
@@ -305,7 +305,7 @@ defmodule EliaWeb.ChatRowMenu do
             this.el.focus()
             this.el.select()
 
-            // ACTIVE-10: the event a cancel sends is the caller's — the chat
+            // UI-104: the event a cancel sends is the caller's — the chat
             // list's own, or the header's — and the box carries it.
             const cancel = this.el.dataset.cancelEvent || "cancel_rename"
 
@@ -349,7 +349,7 @@ defmodule EliaWeb.ChatRowMenu do
   # invisible whatever stylesheet the page has (the argument IMG-7 makes for the
   # image viewer's overlay), and it is positioned against the viewport — above
   # the list, not clipped by its scroll box — and kept inside the screen's own
-  # width (UI-78). The events it sends are the caller's (ACTIVE-10).
+  # width (UI-78). The events it sends are the caller's (UI-104).
   defp menu(assigns) do
     ~H"""
     <div
@@ -414,7 +414,7 @@ defmodule EliaWeb.ChatRowMenu do
   # once; Enter saves it — the form's own `phx-submit` — and Escape, a press
   # outside it and losing focus cancel it. `.ChatRename` is what focuses and
   # selects, since an attribute can say neither, and `data-cancel-event` is the
-  # event a cancel sends, which is the caller's (ACTIVE-10). Cancel is a control
+  # event a cancel sends, which is the caller's (UI-104). Cancel is a control
   # of its own, the accessible way out of the input for a pointer.
   defp rename_form(assigns) do
     ~H"""

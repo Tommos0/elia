@@ -29,7 +29,7 @@ defmodule EliaWeb.ProjectLiveTest do
     path
   end
 
-  # PROJ-59, TERM-41: a row of the project's chats marks a chat whose terminal
+  # UI-111, TERM-41: a row of the project's chats marks a chat whose terminal
   # is running, and drops the mark when that terminal ends; a row whose chat has
   # none shows nothing.
   @tag skip: if(Terminal.available?(), do: false, else: "tmux is not installed")
@@ -51,7 +51,7 @@ defmodule EliaWeb.ProjectLiveTest do
     refute has_element?(view, "#project-chat-terminal-#{marked}")
   end
 
-  # PROJ-64, ISOL-41: a row of the project's chats marks a chat whose jail is
+  # UI-115, ISOL-41: a row of the project's chats marks a chat whose jail is
   # off, and a row whose chat is jailed shows nothing; the mark follows the
   # setting's announcement.
   test "a chat's row marks a chat whose jail is off", %{conn: conn} do
@@ -79,7 +79,7 @@ defmodule EliaWeb.ProjectLiveTest do
     assert has_element?(view, "#project-chat-#{unjailed}")
     refute has_element?(view, "#project-chat-jail-#{unjailed}")
 
-    # PROJ-64: it gains the mark the same way, from the setting turned back off.
+    # UI-115: it gains the mark the same way, from the setting turned back off.
     :ok =
       Elia.Store.save(unjailed, [Message.user("hi")],
         project: project.id,

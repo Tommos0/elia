@@ -264,9 +264,12 @@ scrolled up within it was pulled back to the end by the content arriving next.
   `Elia.Terminal.running_ids/0` (TERM-41), and follows the terminal's activity
   topic, so a terminal started or stopped while the list is on screen appears on
   that chat's row or leaves it without a reload. Every list that draws a chat's
-  row draws the mark with it: the sidebar and the drawer (UI-4, UI-92), the
-  header's active chats (ACTIVE-13), the dashboard's rows (DASH-15) and a
-  project's chats (PROJ-59).
+  row draws the mark with it, under that surface's own id scope: the sidebar and
+  the drawer (UI-4, UI-92), the header's active chats
+  (`#active-chats-terminal-<id>`), a project's chats
+  (`#project-chat-terminal-<id>`) and the dashboard's rows (`#continue-terminal`
+  for the chat it continues, `#attention-terminal-<id>` and
+  `#recent-terminal-<id>`).
 
 - **UI-115** A chat whose jail is off (ISOL-16) shows a small unjailed mark
   beside its status indicator (UI-59): `<scope>chat-jail-<chat id>`, scoped as
@@ -278,8 +281,10 @@ scrolled up within it was pulled back to the end by the content arriving next.
   the agent activity topic (ISOL-41), so a chat turned unjailed or jailed while
   the list is on screen gains or loses the mark without a reload. Every list
   that draws a chat's row draws the mark with it: the sidebar and the drawer
-  (UI-4, UI-92), the header's active chats (ACTIVE-14), the dashboard's rows
-  (DASH-16) and a project's chats (PROJ-64). A chat a list reads in at a page
+  (UI-4, UI-92), the header's active chats (`#active-chats-jail-<id>`), a
+  project's chats (`#project-chat-jail-<id>`) and the dashboard's rows
+  (`#continue-jail`, `#attention-jail-<id>`, `#recent-jail-<id>`). A chat a list
+  reads in at a page
   size — "Load more chats" (UI-84) or the size the tab remembers (UI-85) —
   carries the mark with it, as a chat the list drew at first render does, since
   a list is marked from the chats it holds.
@@ -326,7 +331,11 @@ scrolled up within it was pulled back to the end by the content arriving next.
   the row's link, on a press outside it, and once an entry is chosen (UI-64,
   UI-104). It is drawn above the list rather than clipped by its scroll box, and
   within the screen's width (UI-78), so a row at the list's edge shows all of
-  it. A chat row in the drawer (UI-92, UI-93) opens the same menu the same way.
+  it. A chat row in the drawer (UI-92, UI-93) opens the same menu the same way,
+  and so does one in the header's active chats: every surface that draws a chat's
+  row draws this menu and this gesture, from one component, each row under its own
+  id scope — the header's under `active-` (ACTIVE-9) — so a chat listed in both
+  places has two menus and the two never collide.
 - **UI-104** Choosing "Rename" (UI-103) renames the chat in its row: the input
   (`#chat-rename-<id>`) takes the link's place in the row — the row's link is
   not rendered while it is open, so no control is nested in another and a press
@@ -908,7 +917,7 @@ its backdrop, UI-36) on every page that is not `chats_sidebar` — which
 (UI-4, UI-35, UI-36).
 
 The menu a row opens is `EliaWeb.ChatRowMenu`'s markup, drawn by the chat list's
-rows and by the header's active chats (ACTIVE-8), one module because a colocated
+rows and by the header's active chats (UI-103, UI-104), one module because a colocated
 hook's name is resolved against the module its markup is compiled in. Whether its
 done entry (UI-109) is offered is the row's own status: the markup draws it
 hidden for a chat that isn't idle, and the hook that owns the menu keeps it in

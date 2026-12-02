@@ -1,7 +1,7 @@
 defmodule EliaWeb.ActiveChats do
   @moduledoc """
   The header's active chats control: its state, the events that drive it and the
-  markup it is drawn with (ACTIVE-1 to ACTIVE-13).
+  markup it is drawn with (ACTIVE-1 to UI-111).
 
   Like `EliaWeb.ChatList` it hangs off every page of the live session
   (`EliaWeb.Router`'s `on_mount`), which is what puts the control in the header
@@ -10,12 +10,12 @@ defmodule EliaWeb.ActiveChats do
   every project, each with the status the chat list shows for it (UI-46, UI-59),
   and the count is the ones no turn of which is running (ACTIVE-3). A row is a
   chat's own row (`EliaWeb.ChatRowMenu`), so a chat is renamed or deleted from
-  the header without leaving the page (ACTIVE-8 to ACTIVE-11).
+  the header without leaving the page (UI-103 to ACTIVE-11).
   """
 
   use EliaWeb, :html
 
-  # ACTIVE-8, ACTIVE-9: a row of the menu is a chat's own row — the menu a long
+  # UI-103, ACTIVE-9: a row of the menu is a chat's own row — the menu a long
   # press opens and the box a name is typed in — which is what the chat list
   # draws too (UI-103, UI-104).
   alias EliaWeb.{ChatRowMenu, ChatStatus}
@@ -39,7 +39,7 @@ defmodule EliaWeb.ActiveChats do
   def on_mount(:default, _params, _session, socket) do
     socket =
       socket
-      # ACTIVE-8, ACTIVE-10: `renaming` is the header's own — the row it is
+      # UI-103, UI-104: `renaming` is the header's own — the row it is
       # showing a box to type a name in, or nil — so a rename started in the
       # chat list's row is not shown here (UI-104).
       |> assign(:active_chats, %{open: false, chats: [], more: 0, count: 0, renaming: nil})
@@ -62,7 +62,7 @@ defmodule EliaWeb.ActiveChats do
     {:halt, refresh(put_state(socket, open: open))}
   end
 
-  # ACTIVE-10: naming a chat from the header's row. The row's own box posts the
+  # UI-104: naming a chat from the header's row. The row's own box posts the
   # name alone, and which chat that is is this control's own state (ACTIVE-1) —
   # the row the box is drawn in — so the name is not carried in the form. An
   # accepted name is the chat's own title from then on (TITLE-8, STORE-55) and
@@ -72,7 +72,7 @@ defmodule EliaWeb.ActiveChats do
          {:ok, _title} <- Elia.Agent.rename(id, title) do
       {:halt, socket |> put_state(renaming: nil) |> refresh()}
     else
-      # TITLE-2, ACTIVE-10: a name that is blank once trimmed is no title at
+      # TITLE-2, UI-104: a name that is blank once trimmed is no title at
       # all, so it saves nothing and the row goes back to what it showed —
       # exactly as cancelling leaves it. No row being renamed at all (a stale
       # client) is nothing to do either.
@@ -83,7 +83,7 @@ defmodule EliaWeb.ActiveChats do
   defp handle_event("active_start_rename", %{"id" => id}, socket),
     do: {:halt, put_state(socket, renaming: id)}
 
-  # ACTIVE-10: the box's Cancel button, a press outside the box and Escape
+  # UI-104: the box's Cancel button, a press outside the box and Escape
   # (UI-104) all leave the row as it was.
   defp handle_event("active_cancel_rename", _params, socket),
     do: {:halt, put_state(socket, renaming: nil)}
@@ -108,7 +108,7 @@ defmodule EliaWeb.ActiveChats do
 
   defp handle_info({:chat_deleted, _id}, socket), do: {:cont, refresh(socket)}
 
-  # ACTIVE-13, TERM-41: a chat's terminal started running or ended, so its row
+  # UI-111, TERM-41: a chat's terminal started running or ended, so its row
   # shows the mark or drops it.
   defp handle_info({:chat_terminal, _id, _running?}, socket), do: {:cont, refresh(socket)}
 
@@ -135,7 +135,7 @@ defmodule EliaWeb.ActiveChats do
   }
 
   @doc """
-  ACTIVE-1, ACTIVE-4 to ACTIVE-6, ACTIVE-8 to ACTIVE-11: the header's control,
+  ACTIVE-1, ACTIVE-4 to ACTIVE-6, UI-103 to ACTIVE-11: the header's control,
   with the count of the chats needing the user, and the menu behind it: the
   active chats, each a link to its chat and a row of its own, whose menu renames
   or deletes the chat without leaving the page.
@@ -200,7 +200,7 @@ defmodule EliaWeb.ActiveChats do
           <%!-- ACTIVE-2, ACTIVE-5: newest first, each a link to its chat, with
           the project it belongs to and its status — the one indicator the chat
           list draws (UI-46, UI-59), which names itself on hover and in
-          words. ACTIVE-8, ACTIVE-9: the row is a chat's own row
+          words. UI-103, ACTIVE-9: the row is a chat's own row
           (`EliaWeb.ChatRowMenu`) — its menu opens on a long press, a
           right-click or the keyboard, and holds the same two entries the chat
           list's rows have — drawn under the `active-` scope, so a chat listed
@@ -226,7 +226,7 @@ defmodule EliaWeb.ActiveChats do
               class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2"
             >
               <ChatStatus.status_icon id={"active-chats-status-#{chat.id}"} status={chat.status} />
-              <%!-- ACTIVE-13: the mark a running terminal gets. --%>
+              <%!-- UI-111: the mark a running terminal gets. --%>
               <ChatStatus.terminal_mark
                 :if={chat.terminal}
                 id={"active-chats-terminal-#{chat.id}"}
@@ -254,10 +254,10 @@ defmodule EliaWeb.ActiveChats do
   defp list do
     chats = Elia.Store.list(@read, where: &(Map.get(&1, :done) != true))
     projects = project_names()
-    # ACTIVE-13, TERM-41: the chats whose terminal is running, right on first
+    # UI-111, TERM-41: the chats whose terminal is running, right on first
     # render.
     terminals = Elia.Terminal.running_ids()
-    # ACTIVE-14, ISOL-41: the chats whose jail is off, read with the list so a
+    # UI-115, ISOL-41: the chats whose jail is off, read with the list so a
     # row that draws them is re-rendered when one changes.
     jails = for chat <- chats, Elia.Store.load_jail(chat.id) == false, do: chat.id
 
@@ -295,7 +295,7 @@ defmodule EliaWeb.ActiveChats do
       title: chat.title,
       project: Map.get(projects, chat.project_id, "Elia"),
       status: status,
-      # ACTIVE-13: whether its terminal is running (TERM-41).
+      # UI-111: whether its terminal is running (TERM-41).
       terminal: chat.id in terminals,
       # ISOL-41, UI-115: whether its jail is off, as the list read it (STORE-26).
       jail: chat.id in jails
@@ -315,7 +315,7 @@ defmodule EliaWeb.ActiveChats do
   defp subscribe(socket) do
     if connected?(socket) do
       Elia.Agent.subscribe_activity()
-      # ACTIVE-13, TERM-41: a chat's terminal starting or ending.
+      # UI-111, TERM-41: a chat's terminal starting or ending.
       Elia.Terminal.subscribe_activity()
     end
 

@@ -318,18 +318,21 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
   the 30 chats the chat list's first page holds (UI-4), and while the project
   has more chats than that a "Load more chats" button (`#project-load-more`)
   lists the next 30. A project with no chats says so (`#project-no-chats`).
-- **PROJ-59** A row of the project's chats (PROJ-52) whose chat has a terminal
+- ~~**PROJ-59** A row of the project's chats (PROJ-52) whose chat has a terminal
   running shows the terminal mark (UI-111) beside its status indicator, under
   the page's own ids (`#project-chat-terminal-<id>`), and a row whose chat has
   none shows nothing. It is right on first render, from
   `Elia.Terminal.running_ids/0` (TERM-41), and follows the terminal's activity
-  topic while the page is open, as the rows follow a status change (PROJ-52).
-- **PROJ-64** A row of the project's chats (PROJ-52) whose chat is unjailed
+  topic while the page is open, as the rows follow a status change
+  (PROJ-52).~~ Retired: UI-111 states the mark once for every surface that draws
+  a chat's row, this page's included and under its own id scope.
+- ~~**PROJ-64** A row of the project's chats (PROJ-52) whose chat is unjailed
   shows the unjailed mark (UI-115) beside its status indicator, under the page's
   own ids (`#project-chat-jail-<id>`), and a row whose chat is jailed shows
-  nothing. It is right on first render, from `Elia.Store.load_jail/1` (ISOL-41),
-  and follows the setting's announcement on the agent activity topic (ISOL-41)
-  while the page is open, as the rows follow a status change (PROJ-52).
+  nothing. It is right on first render, from `Elia.Store.load_jail/1`
+  (ISOL-41), and follows the setting's announcement on the agent activity topic
+  (ISOL-41) while the page is open, as the rows follow a status change
+  (PROJ-52).~~ Retired: UI-115 states it once, likewise.
 - **PROJ-53** A row of the dashboard's projects card links to the project's own
   page (`#dash-project-open-<id>`, DASH-9), and the switcher's menu is the other
   way in: choosing a project there opens its own page (`#project-option-<id>`,
@@ -392,14 +395,6 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
   `{:error, :folder_failed}`, and neither saves a project (PROJ-6). A folder
   that is there and holds nothing is used, so creating again after a failed
   attempt works.
-- **PROJ-65** The new folder carries a `.gitignore` naming `uploads/` — the
-  directory a chat's attachments are written into (UPLOAD-6) — so a chat's
-  uploads are not part of the project's work. It is written only when the folder
-  has no `.gitignore`; one that is there is left exactly as it is, so Elia never
-  edits a list the user keeps. It is written beside `README.md` and `AGENTS.md`
-  (PROJ-36) and committed with them, and a `.gitignore` that can't be written is
-  whatever stopped the repository being made (PROJ-38) rather than a failed
-  creation.
 - **PROJ-36** The new folder is a git repository with one commit: `git init`
   where the folder has no repository, a `README.md` naming the project and an
   `AGENTS.md` for the chats that will work there, each written only when the
@@ -413,6 +408,14 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
   folder, what it holds and the project are still made, and `create/1` returns
   them as `{:ok, project, :no_repository}` rather than `{:ok, project}`
   (PROJ-41).
+- **PROJ-65** The new folder carries a `.gitignore` naming `uploads/` — the
+  directory a chat's attachments are written into (UPLOAD-6) — so a chat's
+  uploads are not part of the project's work. It is written only when the folder
+  has no `.gitignore`; one that is there is left exactly as it is, so Elia never
+  edits a list the user keeps. It is written beside `README.md` and `AGENTS.md`
+  (PROJ-36) and committed with them, and a `.gitignore` that can't be written is
+  whatever stopped the repository being made (PROJ-38) rather than a failed
+  creation.
 - **PROJ-39** The modal's form (`#new-project`, PROJ-55) takes a name and
   nothing else: creating makes the project's folder under the projects root
   (PROJ-32, PROJ-34), and the modal shows that root beside the form (PROJ-40).
@@ -436,8 +439,9 @@ the jails of its chats, each read-only or read-write as its entry says (ISOL-34)
 - Projects have no per-project model, provider or settings.
 - Creating a project by its name (PROJ-34 to PROJ-38) makes a folder and a
   repository and nothing else: no remote, no branch chosen, no dependency and no
-  scaffolding beyond `README.md` and `AGENTS.md`, and a folder that is already
-  there is never adopted (PROJ-35). Attaching a project to a folder that is
+  scaffolding beyond `README.md`, `AGENTS.md` and the `.gitignore` that keeps a
+  chat's uploads out (PROJ-65), and a folder that is already there is never
+  adopted (PROJ-35). Attaching a project to a folder that is
   already there — `Elia.Projects.create/2` (PROJ-6) — is not something the
   interface offers: the page makes a folder of its own.
 - Creating a project is something the interface does. The agent has no tool for
@@ -538,7 +542,7 @@ nothing is migrated and a project saved by an older Elia still reads.
   it names, the chats it lists with their status, the terminal mark one of them
   shows while its terminal runs and the unjailed mark one of them shows while
   its jail is off, its paging, an id that names no project,
-  the New chat control (PROJ-51, PROJ-52, PROJ-59, PROJ-64), the Files button
+  the New chat control (PROJ-51, PROJ-52, UI-111, UI-115), the Files button
   (PROJ-48) and the Delete button (PROJ-54) on it, the project's allowlist field
   and its Save (PROJ-50), its jail-directories field with its Save and the
   line it refuses (PROJ-63), and one push button per remote of the project's

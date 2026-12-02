@@ -56,32 +56,37 @@ leaving the page.
   deleted (SESS-48) leaves it. A page that opens shows the chats as they are
   saved.
 
-- **ACTIVE-8** A row of the menu (ACTIVE-5) is a chat's own row: a long press of
-  it, a right-click on it, or the context-menu key or Shift+F10 while its link
-  has focus opens a menu of its own, and the browser's own menu never appears
-  for it. A press that becomes a scroll or a drag opens none, one menu is open
-  at a time, and Escape, a press outside it or choosing an entry closes it. The
-  menu is in the row's markup from the first render, hidden until the gesture
-  opens it, so opening it costs no round trip and it opens at once however busy
-  the chat is; it is drawn above the page rather than clipped by the menu's own
-  scroll box, and within the screen's width (UI-78).
-- **ACTIVE-9** The menu of a row (ACTIVE-8) holds the same entries in the same
+- ~~**ACTIVE-8** A row of the menu (ACTIVE-5) is a chat's own row: a long press
+  of it, a right-click on it, or the context-menu key or Shift+F10 while its
+  link has focus opens a menu of its own, and the browser's own menu never
+  appears for it. A press that becomes a scroll or a drag opens none, one menu
+  is open at a time, and Escape, a press outside it or choosing an entry closes
+  it. The menu is in the row's markup from the first render, hidden until the
+  gesture opens it, so opening it costs no round trip and it opens at once
+  however busy the chat is; it is drawn above the page rather than clipped by
+  the menu's own scroll box, and within the screen's width (UI-78).~~ Retired:
+  the gesture, the menu and the entries are one component on every surface that
+  draws a chat's row, and UI-103 is their one statement — this was the same rule
+  a second time.
+- **ACTIVE-9** The menu of a row (UI-103) holds the same entries in the same
   order as a chat row's (UI-103): "Rename" (`#active-rename-chat-<id>`), the done
   entry (UI-109, UI-110, `#active-done-chat-<id>`) and the delete entry (UI-64,
   `#active-delete-chat-<id>`), all in the menu `#active-chat-row-menu-<id>` — the
   control's own ids, the same ones a chat row's menu draws under the `active-`
   scope (UI-103, UI-104), so a chat listed by both the header and the chat list
   has two menus and the two never collide.
-- **ACTIVE-10** Choosing "Rename" (ACTIVE-9) renames the chat in the header's
-  row: the input (`#active-chat-rename-<id>`) takes the row's link's place
-  in the row — the row's link is not rendered while it is open, so a press on
-  the row cannot navigate away mid-rename — holding the chat's title with all of
-  it selected and focused, so it can be typed over at once. Enter saves it
+- ~~**ACTIVE-10** Choosing "Rename" (ACTIVE-9) renames the chat in the header's
+  row: the input (`#active-chat-rename-<id>`) takes the row's link's place in
+  the row — the row's link is not rendered while it is open, so a press on the
+  row cannot navigate away mid-rename — holding the chat's title with all of it
+  selected and focused, so it can be typed over at once. Enter saves it
   (TITLE-8) and the row shows the new title; Escape, a press outside the input
   and losing focus cancel it, leaving the row as it was and saving nothing, as
   does a title that is blank once trimmed (TITLE-2). The box is the header's
   row's alone: a rename started in the chat list is not shown in it, nor the
-  other way round.
+  other way round.~~ Retired: the rename in place is one component too, and
+  UI-104 states it once for every surface — including that the box belongs to
+  the row it was started in, which the `active-` scope of ACTIVE-9 carries.
 - **ACTIVE-11** Choosing the delete entry (ACTIVE-9) deletes the chat as a chat
   row's delete does (UI-64, UI-65): it asks for confirmation first, with
   `data-confirm` naming the chat, and only then deletes it — its row leaves the
@@ -91,18 +96,21 @@ leaving the page.
   row's does (UI-110): the flag is saved with the chat (STORE-34) and the row
   leaves the menu, which lists the chats that are not done (ACTIVE-2), with the
   count following (ACTIVE-3) — without a reload.
-- **ACTIVE-13** A row of the menu (ACTIVE-5) whose chat has a terminal running
+- ~~**ACTIVE-13** A row of the menu (ACTIVE-5) whose chat has a terminal running
   shows the terminal mark (UI-111) beside its status indicator, under the
   control's own ids (`#active-chats-terminal-<id>`), and a row whose chat has
   none shows nothing. It is right on first render, from
   `Elia.Terminal.running_ids/0` (TERM-41), and follows the terminal's activity
-  topic while the page is open, as the rows follow a status change (ACTIVE-7).
-- **ACTIVE-14** A row of the menu (ACTIVE-5) whose chat is unjailed shows the
+  topic while the page is open, as the rows follow a status change
+  (ACTIVE-7).~~ Retired: UI-111 states the mark once for every surface that
+  draws a chat's row, the header's included and under its own id scope.
+- ~~**ACTIVE-14** A row of the menu (ACTIVE-5) whose chat is unjailed shows the
   unjailed mark (UI-115) beside its status indicator, under the control's own
-  ids (`#active-chats-jail-<id>`), and a row whose chat is jailed shows nothing.
-  It is right on first render, from `Elia.Store.load_jail/1` (ISOL-41), and
-  follows the setting's announcement on the agent activity topic (ISOL-41)
-  while the page is open, as the rows follow a status change (ACTIVE-7).
+  ids (`#active-chats-jail-<id>`), and a row whose chat is jailed shows
+  nothing. It is right on first render, from
+  `Elia.Store.load_jail/1` (ISOL-41), and follows the setting's announcement on
+  the agent activity topic (ISOL-41) while the page is open, as the rows follow
+  a status change (ACTIVE-7).~~ Retired: UI-115 states it once, likewise.
 
 ## Out of scope
 
@@ -112,9 +120,9 @@ leaving the page.
 - Acting on a chat from the menu — stopping it, approving a tool call,
   answering a question or resuming a paused turn (SESS-27, ASK-3): a row is a
   link to the chat, its own menu is for the chat's name, for marking the chat
-  done and for deleting it (ACTIVE-9 to ACTIVE-12, UI-64, UI-104, UI-109,
-  UI-110), and the dashboard's attention card is where the user is told what a
-  chat wants (DASH-5).
+  done and for deleting it (ACTIVE-9 to ACTIVE-12, UI-64, UI-103, UI-104,
+  UI-109, UI-110), and the dashboard's attention card is where the user is told
+  what a chat wants (DASH-5).
 - What a chat's status means and how it is derived (UI-46, UI-59, UI-72): the
   menu draws the one indicator the chat list draws.
 - Push notifications (PUSH), the settings page's controls for them and the
@@ -144,9 +152,9 @@ STORE-55): the stored shape is the one that is already there.
   `awaiting_input/0`, `paused/0`, `running/0`) and the record a restart left
   behind (STORE-31), and follows the activity topic
   (`Elia.Agent.subscribe_activity/0`) for ACTIVE-7; the terminal mark a row
-  shows (ACTIVE-13) comes from `Elia.Terminal.running_ids/0` and the terminal's
+  shows (UI-111) comes from `Elia.Terminal.running_ids/0` and the terminal's
   activity topic (`Elia.Terminal.subscribe_activity/0`, TERM-41); the unjailed
-  mark a row shows (ACTIVE-14) comes from `Elia.Store.load_jail/1` (STORE-26)
+  mark a row shows (UI-115) comes from `Elia.Store.load_jail/1` (STORE-26)
   and the jail's announcement on the agent activity topic (ISOL-41).
 - `EliaWeb.Layouts` — the control and its menu in the header, drawn from that
   state (ACTIVE-1, ACTIVE-5, ACTIVE-6), which is what keeps it on every page.
@@ -154,11 +162,11 @@ STORE-55): the stored shape is the one that is already there.
   the two colocated hooks that drive them (`.ChatRowMenu`, the gesture, and
   `.ChatRename`, the box), drawn by both the chat list's rows and the header's,
   each under its own id scope — which is what keeps the two copies of a chat's
-  row from colliding (UI-103, UI-104, ACTIVE-8, ACTIVE-9). A colocated hook's
-  name is resolved against the module its markup is compiled in, so the one menu
-  both draw from has to be one module's markup.
+  row from colliding (UI-103, UI-104, ACTIVE-9). A colocated hook's name is
+  resolved against the module its markup is compiled in, so the one menu both
+  draw from has to be one module's markup.
 - `EliaWeb.ActiveChats` — the rename the header's rows hold, one row at a time
-  and the header's own (ACTIVE-10); the delete entry and the done entry (UI-110)
+  and the header's own (UI-104); the delete entry and the done entry (UI-110)
   reuse the chat list's own events, which every page of the live session already
   handles (UI-64, UI-65, ACTIVE-11, ACTIVE-12).
 - `Elia.Agent` — announces a chat's deletion on the activity topic as
@@ -182,13 +190,13 @@ STORE-55): the stored shape is the one that is already there.
   page is open (ACTIVE-7); and a row's own menu — in the markup and shut, its
   entries under the control's own ids, Rename putting the box in that row and
   saving the name, the done entry marking the chat done and taking its row out of
-  the menu, and the delete entry removing the row (ACTIVE-8 to ACTIVE-12); and the
-  terminal mark on the row of a chat whose terminal is running, and on no other
-  row (ACTIVE-13); and the unjailed mark on the row of a chat whose jail is off,
-  and on no other row (ACTIVE-14).
+  the menu, and the delete entry removing the row (ACTIVE-9 to ACTIVE-12, UI-103,
+  UI-104); and the terminal mark on the row of a chat whose terminal is running,
+  and on no other row (UI-111); and the unjailed mark on the row of a chat whose
+  jail is off, and on no other row (UI-115).
 - `test/elia_web/browser/chat_row_menu_test.exs` — the gesture in a real
-  browser, for a chat list's rows and for the header's (UI-103, UI-104,
-  ACTIVE-8), and the done entry, offered for an idle chat and gone for any other
+  browser, for a chat list's rows and for the header's (UI-103, UI-104), and the
+  done entry, offered for an idle chat and gone for any other
   as the row's status changes (UI-109); a browser test, so it runs with
   `ELIA_BROWSER_TESTS=1` (BROWSER-5).
 - `test/elia/agent_test.exs` — deleting a chat announces it on the activity
