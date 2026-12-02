@@ -103,6 +103,46 @@
         window.addEventListener("storage", (e) => e.key === KEY && setScale(e.newValue));
         window.addEventListener("phx:set-ui-scale", (e) => setScale(e.target.dataset.phxUiScale));
 
+      // EXPL-34 - EXPL-36: the code pane's own size, the browser's preference
+      // like the UI scale above and applied the same way — before anything is
+      // painted, so the source view doesn't open at one size and jump to
+      // another. The Files page's zoom control reads and writes this value.
+      (() => {
+        const KEY = "elia:file-font-size";
+        const MIN = 8;
+        const MAX = 24;
+        const DEFAULT = 13;
+
+        // EXPL-36: what cannot be read as a size in range is 13px.
+        const read = (value) => {
+          const size = parseInt(value, 10);
+          return Number.isInteger(size) && size >= MIN && size <= MAX ? size : DEFAULT;
+        };
+
+        // EXPL-35: a custom property, so the code pane's text is what it sizes
+        // and the rest of the page is not.
+        const setSize = (value) => {
+          const size = read(value);
+          document.documentElement.style.setProperty("--elia-code-size", `${size}px`);
+          document.documentElement.dataset.codeSize = `${size}`;
+          try {
+            localStorage.setItem(KEY, `${size}`);
+          } catch (_) {
+            /* a browser that refuses storage still gets the size for this page */
+          }
+        };
+
+        let storedSize = null;
+        try {
+          storedSize = localStorage.getItem(KEY);
+        } catch (_) {
+          storedSize = null;
+        }
+
+        setSize(storedSize);
+        window.addEventListener("storage", (e) => e.key === KEY && setSize(e.newValue));
+      })();
+
         // TERM-48: the terminal page's key bar is shown where the pointer is
         // coarse and hidden where it is fine, and the page's own toggle overrides
         // that for this browser. Applied here with the theme and the scale,

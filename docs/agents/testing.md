@@ -148,6 +148,14 @@ Playwright.
 - The first run after a recompile can fail with `Timeout 2000ms exceeded` on
   `visit`, while the test env server boots, and the same run passes when it is
   repeated — re-run it before chasing the page.
+- `value/2` — what an expression in the page comes to — is not part of
+  `PhoenixTest.Playwright`, and neither is a `wait_until`: a browser test file
+  defines its own, as `ui_scale_test.exs` and `files_line_test.exs` do. Copy
+  the two helpers from there rather than hunting for an import.
+- A hook that mounts on the page is not there when `visit` returns, so a test
+  that clicks one waits first — on something the same mount pass leaves behind
+  (`#file-content span[class^="hljs-"]` for the highlighting hook), or on the
+  readout it expects.
 - `press` presses a **key** on a selector, and `click` is a whole click: neither
   can hold a pointer down, so a gesture that depends on *how long* a press lasts
   (a long press, `specs/chat-ui.md` UI-103) is driven with Playwright's own

@@ -12,6 +12,8 @@ mentions in that chat is opened (FLINK-5). The viewer has two modes for the
 file in view (EXPL-30): its source as text, and the file itself as the browser
 renders it — a page, a picture, a media file — with none of the viewer's own
 chrome (EXPL-32).
+The source text has a zoom of its own, so the code can be sized without sizing
+the app (EXPL-34 - EXPL-36).
 
 ## Requirements
 
@@ -208,6 +210,32 @@ read.
   (EXPL-31), and it keeps the browsed workspace and the file in view while
   patching the URL (EXPL-7).
 
+### Code zoom
+
+A line of code is read at the size the reader wants, and that is not the size
+they want the listing, the header or the rest of the app at — which is what the
+app's own UI scale changes (CONF-31). So the source view has a zoom of its own,
+and it leaves everything outside the code pane alone.
+
+- **EXPL-34** The source view's header carries a code zoom control:
+  `#file-zoom-out` and `#file-zoom-in` buttons with a readout
+  `#file-zoom-value` of the size in pixels between them. The size runs from 8px
+  to 24px in steps of 1, the zoom-out button is disabled at 8 and the zoom-in
+  button at 24, and a viewer that opens shows 13px unless the browser keeps
+  another size (EXPL-36).
+- **EXPL-35** The zoom sizes the source text and nothing else: the gutter
+  (`#file-gutter`) and the content (`#file-content`) of the pane in view, so
+  the file's path, size, line count and mode control (EXPL-8, EXPL-33), the
+  listing beside it and the rest of the page stay at the app's own size. A
+  zoomed pane still scrolls rather than wraps (EXPL-8), and raw mode (EXPL-32)
+  has no zoom, since what it shows is not the viewer's text.
+- **EXPL-36** The zoom is the browser's own preference, kept in `localStorage`
+  under `elia:file-font-size` as whole pixels, so no request carries it to the
+  server and no key of the settings database holds it (CONF-32). A click
+  applies it at once, with no round trip to the server, and the files the page
+  opens afterwards and a page loaded again show it. A stored value that is
+  missing, not a number or outside 8 to 24 is read as 13px.
+
 ### Syntax highlighting
 
 Highlighting runs in the browser. The server only names the language and
@@ -302,6 +330,9 @@ highlight.js vendored in `assets/vendor/highlight/` (BSD-3-Clause).
 - `test/elia_web/browser/files_line_test.exs` (the mark and the scroll a real
   headless Chromium makes of the line a URL names, after the highlighting —
   EXPL-27).
+- `test/elia_web/browser/files_zoom_test.exs` (a real headless Chromium zooms the
+  source text of a file and nothing else, from 8px to 24px, and a page loaded
+  again keeps the size the browser stored — EXPL-34 to EXPL-36).
 - `test/elia_web/file_links_test.exs` (the paths a link may name, EXPL-1,
   EXPL-2, EXPL-6, EXPL-9).
 - `test/elia/preview_test.exs` (a path through a symlink refused, EXPL-2).

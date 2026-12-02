@@ -473,3 +473,11 @@ html.elia-keys-on #terminal-keys {
 #terminal-keys > button {
   flex: 0 0 auto;
 }
+
+/* EXPL-35, EXPL-36: the size of the code in the Files page's source view, which
+   its zoom control sets (EXPL-34) and which the page head reads from the
+   browser's own storage before anything is painted. Only the code pane's text
+   uses it, so the app's UI scale (CONF-31) and this size are independent. */
+:root {
+  --elia-code-size: 13px;
+}

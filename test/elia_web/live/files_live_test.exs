@@ -783,4 +783,23 @@ defmodule EliaWeb.FilesLiveTest do
     assert has_element?(view, "img#file-preview[src='#{chat_url}']")
     assert has_element?(view, "#file-preview-open[href='#{chat_url}']")
   end
+
+  # EXPL-34, EXPL-35: the source view's header carries the code zoom — two
+  # buttons around a readout of the size, in the header and not in the pane —
+  # and the pane the code is drawn in is the one element that follows the size.
+  test "the source view carries the code zoom, and the raw view has none", %{conn: conn} do
+    {:ok, view, _} = live(conn, path_url("#{@dir}/hello.ex"))
+
+    assert has_element?(view, "#file-header #file-zoom")
+    assert has_element?(view, "#file-zoom-out")
+    assert has_element?(view, "#file-zoom-in")
+    assert has_element?(view, "#file-zoom-value", "13px")
+    assert has_element?(view, "#file-pane[style*='--elia-code-size']")
+    assert has_element?(view, "#file-pane #file-content")
+
+    {:ok, view, _} = live(conn, mode_url("#{@dir}/hello.ex", "raw"))
+
+    refute has_element?(view, "#file-zoom")
+    refute has_element?(view, "#file-pane")
+  end
 end

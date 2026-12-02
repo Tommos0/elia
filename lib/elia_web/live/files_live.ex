@@ -494,6 +494,7 @@ defmodule EliaWeb.FilesLive do
                 url={@open_url}
                 mode={@raw_view && @mode}
                 chat={@chat}
+                zoom
               />
               <p
                 :if={@viewer.truncated?}
@@ -502,7 +503,13 @@ defmodule EliaWeb.FilesLive do
               >
                 Showing the first {SystemStats.format_bytes(Explorer.max_bytes())} of this file.
               </p>
-              <div class="min-h-0 flex-1 overflow-auto font-mono text-[13px] leading-5">
+              <%!-- EXPL-35: the code's own size, set by the zoom control
+              (EXPL-34) and followed by nothing else on the page. --%>
+              <div
+                id="file-pane"
+                class="min-h-0 flex-1 overflow-auto font-mono"
+                style="font-size: var(--elia-code-size, 13px); line-height: 1.55"
+              >
                 <div class="flex min-w-max py-3">
                   <%!-- Plain divs: whitespace must be kept exactly, and <pre> drops a leading newline. --%>
                   <div
@@ -544,6 +551,7 @@ defmodule EliaWeb.FilesLive do
   attr :url, :string, default: nil
   attr :mode, :atom, default: nil
   attr :chat, :string, default: nil
+  attr :zoom, :boolean, default: false
 
   defp file_header(assigns) do
     ~H"""
@@ -587,6 +595,86 @@ defmodule EliaWeb.FilesLive do
             Raw
           </.link>
         </nav>
+        <%!-- EXPL-34: the code's own zoom, in the header of the source view
+        only (EXPL-35). The hook owns the size, so the server never sends it and
+        a re-render leaves the control as the user left it (EXPL-36). --%>
+        <span
+          :if={@zoom}
+          id="file-zoom"
+          phx-hook=".CodeZoom"
+          phx-update="ignore"
+          role="group"
+          aria-label="Code size"
+          class="flex items-center gap-1"
+        >
+          <button
+            id="file-zoom-out"
+            type="button"
+            title="Smaller code"
+            class="grid size-5 place-items-center rounded hover:bg-base-200 hover:text-base-content disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            <.icon name="hero-minus" class="size-3.5" />
+          </button>
+          <output id="file-zoom-value" class="w-9 text-center font-mono text-[11px] tabular-nums">
+            13px
+          </output>
+          <button
+            id="file-zoom-in"
+            type="button"
+            title="Larger code"
+            class="grid size-5 place-items-center rounded hover:bg-base-200 hover:text-base-content disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            <.icon name="hero-plus" class="size-3.5" />
+          </button>
+          <script :type={Phoenix.LiveView.ColocatedHook} name=".CodeZoom">
+            export default {
+              mounted() {
+                this.min = 8
+                this.max = 24
+                this.fallback = 13
+
+                const readout = this.el.querySelector("#file-zoom-value")
+                const smaller = this.el.querySelector("#file-zoom-out")
+                const larger = this.el.querySelector("#file-zoom-in")
+
+                // EXPL-36: the size in force is the one the page head applied
+                // from the browser's own storage, and what can't be read as a
+                // size in range is 13px.
+                const current = () => {
+                  const size = parseInt(document.documentElement.dataset.codeSize, 10)
+                  return Number.isInteger(size) && size >= this.min && size <= this.max
+                    ? size
+                    : this.fallback
+                }
+
+                const show = (size) => {
+                  document.documentElement.style.setProperty("--elia-code-size", size + "px")
+                  document.documentElement.dataset.codeSize = String(size)
+                  readout.textContent = size + "px"
+                  smaller.disabled = size <= this.min
+                  larger.disabled = size >= this.max
+                }
+
+                // EXPL-34, EXPL-36: a click is the whole round trip — the pane
+                // is sized and the size stored, with nothing sent to the server.
+                const step = (by) => {
+                  const size = Math.min(this.max, Math.max(this.min, current() + by))
+                  show(size)
+                  try {
+                    localStorage.setItem("elia:file-font-size", String(size))
+                  } catch (_) {
+                    /* a browser that refuses storage still gets the size here */
+                  }
+                }
+
+                smaller.addEventListener("click", () => step(-1))
+                larger.addEventListener("click", () => step(1))
+
+                show(current())
+              }
+            }
+          </script>
+        </span>
         <%!-- EXPL-26: the file's own URL, for a page of its own or a save. --%>
         <.link
           :if={@url}
