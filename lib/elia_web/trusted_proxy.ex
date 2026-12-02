@@ -50,6 +50,30 @@ defmodule EliaWeb.TrustedProxy do
     |> Enum.reject(&(&1 == ""))
   end
 
+  @doc """
+  The entries that name no peer — a typo, or a prefix outside its family — which
+  SOCK-6 makes name nothing. The server logs them at boot, so a list that
+  stopped trusting anything says so rather than leaving a proxied `/recover`
+  refusing and a preview not recognising its own host, with nothing to read.
+  """
+  @spec ignored() :: [String.t()]
+  def ignored, do: Enum.reject(entries(), &names_a_peer?/1)
+
+  defp names_a_peer?(entry) do
+    case String.split(entry, "/", parts: 2) do
+      [address] ->
+        not is_nil(parse(address))
+
+      [address, prefix] ->
+        with net when not is_nil(net) <- parse(address),
+             {bits, ""} <- Integer.parse(prefix) do
+          bits >= 0 and bits <= size(net)
+        else
+          _other -> false
+        end
+    end
+  end
+
   defp matches?(ip, entry) do
     case String.split(entry, "/", parts: 2) do
       [address] ->

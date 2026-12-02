@@ -182,6 +182,17 @@ ordinary install, and then the host binding is the whole policy: a page loaded
 from this server connects with nothing to configure. It is read at boot, so a
 change to it needs a restart rather than a hot reload.
 
+`ELIA_TRUSTED_PROXIES` is what such an install sets *as well*: the addresses
+the proxy reaches the app from, comma-separated, each an address
+(`10.0.0.5`) or a CIDR block (`192.168.1.0/24`, `fd00::/8`). Elia reads
+`X-Forwarded-Proto` and `X-Forwarded-Host` only from a peer the list names, and
+ignores them from every other client — so with it unset, which is the ordinary
+install, a client cannot pass itself off as another scheme or host (SOCK-6).
+Behind a proxy that terminates TLS or rewrites the hostname it is what makes
+`/recover` (RECOVER-13) and the preview's host (SERVE-5) see the address the
+browser used; without it, `/recover` refuses a proxied POST and the preview does
+not recognise its own host. It is read at boot too.
+
 `ELIA_PREVIEW_HOST` is the other optional knob. Set it to a hostname and the
 app serves a project's files over HTTP at that host, so a browser runs what the
 project builds while none of the app's own routes answer there; unset, nothing

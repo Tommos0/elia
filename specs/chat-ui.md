@@ -345,7 +345,10 @@ scrolled up within it was pulled back to the end by the content arriving next.
   and losing focus cancel it, leaving the row as it was and saving nothing. A
   title that is blank once trimmed (TITLE-2) is no title at all: it saves
   nothing either, exactly as cancelling does. The row's own `title` attribute
-  remains the chat's description (UI-33) and is not what the input holds.
+  remains the chat's description (UI-33) and is not what the input holds. The
+  box is the row's own: a rename started in one copy of a chat's row — the
+  sidebar's, the drawer's, or the header's (ACTIVE-9) — is not shown in another,
+  so a chat listed twice keeps two rows and the box is open in one of them.
 
 A chat's row is also where a chat that is finished is marked done, without the
 chat being opened first: the composer's own control (DONE-4) is on the chat's

@@ -159,5 +159,7 @@ defmodule Elia.Harness do
        else: {:error, "Unsupported test argument: #{path}"}
   end
 
-  defp shell_quote(arg), do: "'" <> String.replace(arg, "'", "'\\''") <> "'"
+  # SHELL-2, ISOL-42: the quoting rule is `Elia.Shell.quote_arg/1`'s, so there is
+  # one of it.
+  defp shell_quote(arg), do: Elia.Shell.quote_arg(arg)
 end

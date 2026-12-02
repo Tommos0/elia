@@ -402,11 +402,13 @@ business, and what the model can do about it is ask:
   with its first `add` and `commit` and the identity those read (PROJ-36 to
   PROJ-38). Those folders are the host's, not a chat's workspace, so a jail has
   nothing to hold them; what the call gets instead is the one spawn point's
-  lower priority (PRIO-1), the environment rebuilt from the allowlist rather
-  than the server's own (ISOL-8), a timeout, no stdin to read a prompt from, and
-  the flags that keep a repository's own hooks and fsmonitor out of the
-  harness's git (ISOL-30). A machine with no `git` is still a project made
-  without a repository (PROJ-6) and a sweep that removes nothing.
+  lower priority (PRIO-1), a timeout, no stdin to read a prompt from, the flags
+  that keep a repository's own hooks and fsmonitor out of the harness's git
+  (ISOL-30), and `MIX_ENV` gone as every command has it (ISOL-24). The
+  environment is the server's own, which an unjailed command inherits and a
+  jailed one gets rebuilt from the allowlist (ISOL-8, ISOL-12), plus what the
+  caller passes (PROJ-37's identity). A machine with no `git` is still a project
+  made without a repository (PROJ-6) and a sweep that removes nothing.
 - ~~**ISOL-22** The harness's worktree administration — `git worktree add`,
   `remove` and `prune` — runs as a harness step under a profile that leaves
   `.elia` reachable (ISOL-13), because a chat's
@@ -590,11 +592,13 @@ lock, and `Elia.Deploy`'s worktree administration.
   deploy's fetch, DEPLOY-18; the jail the deploy's own commands run in, ISOL-13,
   ISOL-14, ISOL-20; a hook and an fsmonitor the repository names not run by the
   harness's own git, ISOL-30).
-- `test/elia/chat_worktrees_test.exs` and `test/elia/projects_test.exs` (the sweep's
-  git and the repository a new project is given, both through
-  `Elia.Shell.run/2` with `jail: false` — ISOL-42 — with a branch deleted only
-  once its commits are in the trunk (WTREE-9) and a machine with no git still
-  giving its project: PROJ-38).
+- `test/elia/chat_worktrees_test.exs` and `test/elia/projects_test.exs` (what the
+  sweep's git and the repository a new project is given come to: a branch
+  deleted only once its commits are in the trunk, and a worktree left where it
+  is while its work is uncommitted — WTREE-8, WTREE-9 — and a machine with no
+  git, and a git that fails, still giving its project: PROJ-38). ISOL-42's own
+  claim is a spawn point neither file can see from outside — a command's
+  environment has no marker of which function built it — so no test asserts it.
 - `test/elia/self_modification_test.exs` (the classes a path falls in, the
   real location it is judged by, and a path with none — WS-1, WS-2, WS-5 to
   WS-8; that a class decides nothing about what a command may write, ISOL-13,

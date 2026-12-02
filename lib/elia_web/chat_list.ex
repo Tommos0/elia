@@ -10,7 +10,7 @@ defmodule EliaWeb.ChatList do
   and both draw it from the state this module holds, so the two cannot drift
   apart. A chat's row itself — the link, the menu a long press opens and the box
   a name is typed in — is `EliaWeb.ChatRowMenu`'s markup, drawn here and by the
-  header's active chats (UI-103, UI-104, UI-103). Its `on_mount/4` runs for every page of the live session (see
+  header's active chats (UI-103, UI-104). Its `on_mount/4` runs for every page of the live session (see
   `EliaWeb.Router`), which is what gives a page the drawer and its button
   without any wiring of its own.
 

@@ -55,7 +55,10 @@ about a proxy's forwarded headers is here (SOCK-6) and both of them cite it.
   POST's origin (RECOVER-13) and the preview's host (SERVE-5). A request from
   any other peer has them ignored, so a client that is not the proxy cannot pass
   itself off as another scheme or host. Where the list is empty nothing is
-  trusted, which is the ordinary install.
+  trusted, which is the ordinary install. An entry that names no address — a
+  typo, or a prefix outside its family — names nobody, and the server says so in
+  its log when it starts, so a list that silently stopped trusting anything is
+  read rather than hunted for.
 
 ## Configuration
 
@@ -76,7 +79,9 @@ proxy reaches the app from — `10.0.0.5,192.168.1.0/24,fd00::/8` — and it is 
 an install behind a proxy that terminates TLS or rewrites the hostname sets, so
 that `/recover` and the preview see the address the browser used. With it empty
 a forwarded header is ignored, and such an install relies on
-`ELIA_ALLOWED_ORIGINS` for its sockets alone.
+`ELIA_ALLOWED_ORIGINS` for its sockets alone. The list is read once at boot and
+each request consults what it read, so a change to the variable needs a restart
+rather than a hot reload.
 
 ## Out of scope
 
@@ -84,6 +89,11 @@ a forwarded header is ignored, and such an install relies on
   came from this server; it says nothing about who is using it. Anyone who can
   reach the app can fetch a page, take the proof it carries and open a terminal
   in any chat's workspace — [TERM](terminal.md)'s `Out of scope` stands.
+- **The client address a saved session records.** `X-Forwarded-For` is read for
+  display — the Sessions page's own column — and SOCK-6 does not gate it: it
+  cannot decide an origin or a host, and with a proxy in front the socket peer
+  is the proxy, so refusing the header would leave the column showing that
+  address instead. What it records is a hint for the user, never a check.
 - **Seeing a socket through a TLS-terminating proxy.** `X-Forwarded-Proto`
   never widens SOCK-1's binding: the socket's policy is the host binding or the
   origins of SOCK-4. A forwarded header is read only for the peer SOCK-6 names,
@@ -130,9 +140,10 @@ covers the join path a connected socket takes (TERM-12..TERM-18) and
 `test/elia_web/browser/terminal_test.exs` the whole handshake in a real browser
 (BROWSER-1). SOCK-6 is `test/elia_web/trusted_proxy_test.exs` at the unit: an
 address, a CIDR block and an IPv6 block name the peers they say and no others,
-an entry that is not an address names nothing, an IPv4 peer in its mapped IPv6
-form is that address, and a forwarded header is read from a named peer only —
-first value, untrusted peer nil. The two places that act on it prove the other
+an entry that is not an address names nothing — and is the one reported as such
+for the boot log — an IPv4 peer in its mapped IPv6 form is that address, and a
+forwarded header is read from a named peer only: first value, untrusted peer
+nil. The two places that act on it prove the other
 half: `test/elia_web/recovery_test.exs` (a forged pair of headers from an
 untrusted peer buys nothing, and through a trusted one the forwarded origin is
 what matches) and `test/elia_web/preview_host_test.exs` (a host forwarded by an

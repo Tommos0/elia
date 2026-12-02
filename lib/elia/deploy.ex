@@ -1711,6 +1711,8 @@ defmodule Elia.Deploy do
   end
 
   # git's arguments go through a shell (SHELL-2), so each is quoted: a path with
-  # a space, or a quote, still reaches git as one argument.
-  defp quote_arg(arg), do: "'" <> String.replace(arg, "'", "'\\''") <> "'"
+  # a space, or a quote, still reaches git as one argument. The rule itself is
+  # `Elia.Shell.quote_arg/1`, which every git call the harness builds shares
+  # (ISOL-42).
+  defp quote_arg(arg), do: Elia.Shell.quote_arg(arg)
 end

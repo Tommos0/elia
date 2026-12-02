@@ -1,7 +1,7 @@
 defmodule EliaWeb.ActiveChats do
   @moduledoc """
   The header's active chats control: its state, the events that drive it and the
-  markup it is drawn with (ACTIVE-1 to UI-111).
+  markup it is drawn with (ACTIVE-1 to ACTIVE-11, UI-103, UI-104).
 
   Like `EliaWeb.ChatList` it hangs off every page of the live session
   (`EliaWeb.Router`'s `on_mount`), which is what puts the control in the header
@@ -10,7 +10,7 @@ defmodule EliaWeb.ActiveChats do
   every project, each with the status the chat list shows for it (UI-46, UI-59),
   and the count is the ones no turn of which is running (ACTIVE-3). A row is a
   chat's own row (`EliaWeb.ChatRowMenu`), so a chat is renamed or deleted from
-  the header without leaving the page (UI-103 to ACTIVE-11).
+  the header without leaving the page (UI-103, UI-104, ACTIVE-9 to ACTIVE-11).
   """
 
   use EliaWeb, :html
@@ -135,7 +135,8 @@ defmodule EliaWeb.ActiveChats do
   }
 
   @doc """
-  ACTIVE-1, ACTIVE-4 to ACTIVE-6, UI-103 to ACTIVE-11: the header's control,
+  ACTIVE-1, ACTIVE-4 to ACTIVE-6, ACTIVE-9 to ACTIVE-11, UI-103, UI-104: the
+  header's control,
   with the count of the chats needing the user, and the menu behind it: the
   active chats, each a link to its chat and a row of its own, whose menu renames
   or deletes the chat without leaving the page.

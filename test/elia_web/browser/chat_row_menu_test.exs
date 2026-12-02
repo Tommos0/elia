@@ -375,7 +375,7 @@ defmodule EliaWeb.ChatRowMenuBrowserTest do
 
     # UI-103: the press opened no chat — the page is the page it was.
     assert path(conn) == "/c/#{open}",
-           "the long press opened the chat as well (UI-103, UI-103)"
+           "the long press opened the chat as well (UI-103)"
 
     # UI-103: a `contextmenu` event the header's row is sent is cancelled, so
     # the browser's own menu is not what a right-click on it shows.

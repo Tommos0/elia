@@ -399,10 +399,10 @@ defmodule Elia.Shell do
 
   defp relay_wrapper(dir, port, elixir) do
     run = Path.join(dir, "run")
-    ready = q(Path.join(run, "ready"))
+    ready = quote_arg(Path.join(run, "ready"))
 
     """
-    #{q(elixir)} #{q(Path.join(dir, "relay.exs"))} #{port} #{q(Path.join(run, "proxy.sock"))} #{ready} >#{q(Path.join(run, "relay.log"))} 2>&1 &
+    #{quote_arg(elixir)} #{quote_arg(Path.join(dir, "relay.exs"))} #{port} #{quote_arg(Path.join(run, "proxy.sock"))} #{ready} >#{quote_arg(Path.join(run, "relay.log"))} 2>&1 &
     i=0
     while [ ! -e #{ready} ] && [ "$i" -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
     [ -e #{ready} ] || echo "#{Elia.Net.relay_notice()}" >&2
@@ -412,7 +412,6 @@ defmodule Elia.Shell do
 
   # A single-quoted word for the shell that runs the wrapper (SHELL-2): the
   # paths come from outside, so nothing in them is read as shell syntax.
-  defp q(word), do: "'" <> String.replace(to_string(word), "'", "'\\''") <> "'"
 
   # ISOL-13: the tree the jail holds — the workspace the call belongs to, which
   # is the `cd` when the caller names none.
@@ -711,9 +710,11 @@ defmodule Elia.Shell do
 
   @doc """
   `arg` quoted for the shell a command runs under (SHELL-2), so a path with a
-  space, a quote or a `$` still reaches the program as one argument. The one
-  place the quoting rule lives, since every git call the harness builds a command
-  line for needs it (DEPLOY-13, ISOL-42).
+  space, a quote or a `$` still reaches the program as one argument. The only
+  place the quoting rule lives: every command line the harness builds for a
+  program of its own — a git call (DEPLOY-13, ISOL-42), the suite a deploy runs
+  (ISOL-14), a snapshot, the relay a preview starts — quotes its arguments with
+  this.
   """
   @spec quote_arg(term()) :: String.t()
   def quote_arg(arg), do: "'" <> String.replace(to_string(arg), "'", "'\\''") <> "'"

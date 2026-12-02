@@ -79,6 +79,29 @@ defmodule EliaWeb.TrustedProxyTest do
     assert TrustedProxy.entries() == ["not-an-address", "10.0.0.5/99"]
   end
 
+  # SOCK-6: the server logs the entries that name nobody, so a list that
+  # silently stopped trusting anything is read rather than hunted for.
+  test "the entries that name no peer are the ones reported" do
+    trusted([
+      "10.0.0.5",
+      "192.168.1.0/24",
+      "fd00::/8",
+      "not-an-address",
+      "10.0.0.5/99",
+      "fd00::/129"
+    ])
+
+    assert TrustedProxy.ignored() == ["not-an-address", "10.0.0.5/99", "fd00::/129"]
+  end
+
+  test "nothing is reported when every entry names a peer" do
+    trusted(["10.0.0.5", "192.168.1.0/24", "0.0.0.0/0"])
+    assert TrustedProxy.ignored() == []
+
+    trusted([])
+    assert TrustedProxy.ignored() == []
+  end
+
   # SOCK-6, RECOVER-13, SERVE-5: the first value of the header, and only from a
   # peer the list names.
   test "a forwarded header is read only from a trusted peer" do

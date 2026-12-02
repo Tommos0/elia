@@ -584,8 +584,9 @@ defmodule Elia.Projects do
   #
   # ISOL-42: it goes through the one spawn point unjailed — the new folder is the
   # host's, not a chat's workspace — with the harness's flags (ISOL-30), the
-  # environment rebuilt from the allowlist (ISOL-8) plus the identity PROJ-37
-  # supplies, no stdin and a timeout. `find_executable/1` stays as the check for
+  # server's environment (which an unjailed command inherits, ISOL-8, ISOL-12)
+  # plus the identity PROJ-37 supplies, no stdin and a timeout.
+  # `find_executable/1` stays as the check for
   # a machine that has no git at all: that is PROJ-6's own error, not a command
   # that failed, and the creation reports it as such.
   defp git(folder, args, env \\ []) do

@@ -188,7 +188,8 @@ defmodule Elia.Terminal.Session do
   # A single-quoted word for the shell that runs the script (SHELL-2): the
   # workspace, the socket name and the command come from outside, so nothing in
   # them may be read as shell syntax.
-  defp q(word), do: "'" <> String.replace(word, "'", "'\\''") <> "'"
+  # SHELL-2, ISOL-42: one quoting rule, `Elia.Shell.quote_arg/1`.
+  defp q(word), do: Elia.Shell.quote_arg(word)
 
   ## Server
 

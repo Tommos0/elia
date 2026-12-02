@@ -310,7 +310,9 @@ defmodule Elia.Snapshot do
     end
   end
 
-  defp quote_arg(arg), do: "'" <> String.replace(arg, "'", "'\\''") <> "'"
+  # SHELL-2, ISOL-42: the quoting rule is `Elia.Shell.quote_arg/1`'s, shared with
+  # every other git call the harness builds.
+  defp quote_arg(arg), do: Elia.Shell.quote_arg(arg)
 
   defp timeout, do: config(:timeout)
 

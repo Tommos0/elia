@@ -264,8 +264,9 @@ defmodule Elia.Worktrees do
   # ISOL-42, ISOL-30: the sweep's own git goes through the one spawn point
   # (PRIO-2), unjailed — the folders it works in are the host's, not a chat's
   # workspace — with the harness's flags, so no repository's own hooks or
-  # fsmonitor run, the environment rebuilt from the allowlist (ISOL-8) and no
-  # stdin. The directory is the call's own rather than `git -C` (SHELL-2).
+  # fsmonitor run, no stdin, and `MIX_ENV` gone (ISOL-24). The directory is the
+  # call's own rather than `git -C` (SHELL-2); the environment is the server's,
+  # which an unjailed command inherits (ISOL-8, ISOL-12).
   defp git(dir, args) do
     command =
       "git " <>

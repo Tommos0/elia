@@ -1,6 +1,6 @@
 defmodule EliaWeb.ChatRowMenu do
   @moduledoc """
-  A chat's own row and the menu it opens (UI-103, UI-104, UI-103, ACTIVE-9).
+  A chat's own row and the menu it opens (UI-103, UI-104, ACTIVE-9).
 
   Two places draw a chat's row — the chat list (`EliaWeb.ChatList`, its sidebar
   and the drawer every other page opens) and the header's active chats
@@ -54,7 +54,7 @@ defmodule EliaWeb.ChatRowMenu do
 
   attr :events, :map,
     default: @events,
-    doc: "the events the row's menu and its box send (UI-103, UI-104, UI-104)"
+    doc: "the events the row's menu and its box send (UI-103, UI-104)"
 
   slot :inner_block, required: true, doc: "the row's link, drawn by the caller (UI-4)"
 

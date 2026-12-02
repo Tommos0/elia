@@ -5,6 +5,8 @@ defmodule Elia.Application do
 
   use Application
 
+  require Logger
+
   @impl true
   def start(_type, _args) do
     # HOT-11: when this server started, in wall-clock time, so a hot reload can
@@ -16,7 +18,20 @@ defmodule Elia.Application do
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Elia.Supervisor]
+    warn_ignored_proxies()
     Supervisor.start_link(children(), opts)
+  end
+
+  # SOCK-6: an `ELIA_TRUSTED_PROXIES` entry that names no address is a list that
+  # trusts nobody, and that is worth a line in the log rather than a proxied
+  # `/recover` refusing with nothing to read.
+  defp warn_ignored_proxies do
+    for entry <- EliaWeb.TrustedProxy.ignored() do
+      Logger.warning(
+        "ELIA_TRUSTED_PROXIES names #{inspect(entry)}, which is not an address " <>
+          "or a block of them: no peer is trusted by that entry (SOCK-6)"
+      )
+    end
   end
 
   @doc """

@@ -360,7 +360,7 @@ defmodule EliaWeb.ActiveChatsTest do
       # shows it (UI-104) and the chat's own title is the name from then on
       # (TITLE-8). The sidebar's row of the same chat keeps its link rather than
       # a box of its own — what is renamed is the chat, and which row a box is in
-      # is each copy's own (UI-104, UI-104).
+      # is each copy's own (UI-104, ACTIVE-9).
       view
       |> form("#active-rename-form-#{other}", %{"title" => "Renamed from the header"})
       |> render_submit()
