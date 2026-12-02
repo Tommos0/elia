@@ -147,9 +147,9 @@ defmodule EliaWeb.Layouts do
             <.icon name="hero-chat-bubble-left-right" class="size-4" />
             <span class="sr-only sm:not-sr-only">Chats</span>
           </button>
-          <%!-- CONF-42, UI-32: Files and Settings are the header's page
-          controls; the sessions list and the system metrics have no control
-          here and are reached from the settings page. --%>
+          <%!-- CONF-44, CONF-45, UI-32: Files and Settings are the header's
+          page controls; the sessions list and the system metrics have no
+          control here and each is reached from its own settings section. --%>
           <.nav_link to={~p"/files"} id="files-link" icon="hero-folder" label="Files" />
           <.nav_link to={~p"/settings"} id="settings-link" icon="hero-cog-6-tooth" label="Settings" />
           <%!-- ACTIVE-1: the active chats control, at the right-hand end of

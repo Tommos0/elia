@@ -231,7 +231,7 @@ defmodule EliaWeb.SettingsLive do
             API keys for the model providers Elia can use. Pick a model from the chat composer.
           </p>
 
-          <%!-- CONF-25: the page is six collapsible sections, each collapsed on
+          <%!-- CONF-25: the page is seven collapsible sections, each collapsed on
           load. Expanding one is the browser's own `<details>`, so no click
           reaches the server and nothing about the open state is stored. --%>
           <.collapsible
@@ -1098,40 +1098,41 @@ defmodule EliaWeb.SettingsLive do
             </div>
           </.collapsible>
 
-          <%!-- CONF-42, UI-32: the two read-only pages have no header control of
-          their own; they are reached from here. --%>
+          <%!-- CONF-44, CONF-45, UI-32: the two read-only pages have no header
+          control of their own; each is reached from a section of its own here.
+          --%>
           <.collapsible
-            id="sessions-system"
+            id="sessions"
             icon="hero-signal"
-            title="Sessions and system"
-            blurb="Every tab connected to Elia, and how this machine is doing."
+            title="Sessions"
+            blurb="Every tab connected to Elia, and where it is."
           >
-            <div class="space-y-2">
-              <.link
-                navigate={~p"/sessions"}
-                id="sessions-link"
-                class="flex items-center gap-3 rounded-xl border border-base-300 px-4 py-3 text-sm transition hover:border-base-content/20 hover:shadow-sm"
-              >
-                <.icon name="hero-signal" class="size-4 shrink-0 text-base-content/60" />
-                <span class="font-medium">Sessions</span>
-                <span class="min-w-0 truncate text-xs text-base-content/50">
-                  Every tab connected to Elia, and where it is.
-                </span>
-                <.icon name="hero-chevron-right" class="ml-auto size-4 shrink-0 text-base-content/40" />
-              </.link>
-              <.link
-                navigate={~p"/system"}
-                id="system-link"
-                class="flex items-center gap-3 rounded-xl border border-base-300 px-4 py-3 text-sm transition hover:border-base-content/20 hover:shadow-sm"
-              >
-                <.icon name="hero-chart-bar" class="size-4 shrink-0 text-base-content/60" />
-                <span class="font-medium">System</span>
-                <span class="min-w-0 truncate text-xs text-base-content/50">
-                  CPU, memory, disks, the network and the VM.
-                </span>
-                <.icon name="hero-chevron-right" class="ml-auto size-4 shrink-0 text-base-content/40" />
-              </.link>
-            </div>
+            <.link
+              navigate={~p"/sessions"}
+              id="sessions-link"
+              class="flex items-center gap-3 rounded-xl border border-base-300 px-4 py-3 text-sm transition hover:border-base-content/20 hover:shadow-sm"
+            >
+              <.icon name="hero-signal" class="size-4 shrink-0 text-base-content/60" />
+              <span class="font-medium">Open the sessions list</span>
+              <.icon name="hero-chevron-right" class="ml-auto size-4 shrink-0 text-base-content/40" />
+            </.link>
+          </.collapsible>
+
+          <.collapsible
+            id="system"
+            icon="hero-chart-bar"
+            title="System"
+            blurb="CPU, memory, disks, the network and the VM."
+          >
+            <.link
+              navigate={~p"/system"}
+              id="system-link"
+              class="flex items-center gap-3 rounded-xl border border-base-300 px-4 py-3 text-sm transition hover:border-base-content/20 hover:shadow-sm"
+            >
+              <.icon name="hero-chart-bar" class="size-4 shrink-0 text-base-content/60" />
+              <span class="font-medium">Open the system metrics</span>
+              <.icon name="hero-chevron-right" class="ml-auto size-4 shrink-0 text-base-content/40" />
+            </.link>
           </.collapsible>
 
           <p

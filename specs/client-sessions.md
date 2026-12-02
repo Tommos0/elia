@@ -55,7 +55,7 @@ sessions ([Agent sessions](agent-sessions.md)), which are conversations.
   values show as "Unknown browser" and "Unknown OS".
 - ~~**CLIENT-9** The app header has a "Sessions" link to `/sessions`.~~
   Retired: the header keeps no Sessions control; the page is reached from the
-  settings page's "Sessions and system" section (`#sessions-link`, CONF-42).
+  settings page's "Sessions" section (`#sessions-link`, CONF-44).
 
 ## Out of scope
 

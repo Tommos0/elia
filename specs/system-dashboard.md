@@ -45,7 +45,7 @@ now?" without opening a terminal.
   with one decimal above bytes; rates add "/s".
 - ~~**SYS-11** The app header has a "System" link to `/system`.~~
   Retired: the header keeps no System control; the page is reached from the
-  settings page's "Sessions and system" section (`#system-link`, CONF-42).
+  settings page's "System" section (`#system-link`, CONF-45).
 - **SYS-12** `/system` is as wide as the screen, never wider: its rows of cards
   — the tiles (SYS-7), the CPU-cores and memory row, and the interfaces and VM
   row — are the screen's width on a phone, one column of them, rather than
