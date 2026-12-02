@@ -482,10 +482,14 @@ excluded`). Run that one yourself instead:
   project names reach a chat's shell command". Each of those passes alone and in
   a partition, so chase a failure in `bin/test` rather than trusting the one-VM
   run, whose files share one workspace and one settings database (SUITE-1,
-  SUITE-11). The two `LogsLiveTest` log tests have since failed the same way in
-  partition 1 of a full `bin/test` run — the operator log is shared, so a
-  concurrent test's line is what their count sees — and the run passed when it
-  was repeated.
+  SUITE-11). The two `LogsLiveTest` log tests failed in partition 1 of a full
+  `bin/test` run for the same reason and no longer do: they asserted an exact
+  count of a log buffer the entire partition's VM writes to, which held only
+  while they happened to sit beside quiet files. Adding one test file moves the
+  split, so the fix is in the tests — the count is asserted to agree with the
+  rows the page shows, from one render, rather than with the number the test
+  wrote. A test that counts a shared buffer is a test that fails the day a new
+  file is added somewhere else.
 - The suite runs with the host's jail off (`config/test.exs`), and
   `Elia.Net.available?/1` is `Elia.Shell.jailed?/1 and Proxy.available?/1` — so a
   test that wants the *allowlisted* branch of NET-1's default (a chat whose file

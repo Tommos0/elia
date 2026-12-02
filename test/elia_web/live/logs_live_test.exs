@@ -33,7 +33,17 @@ defmodule EliaWeb.LogsLiveTest do
 
     {:ok, view, _} = live(conn, ~p"/logs")
 
-    assert has_element?(view, "#log-count", "2 entries")
+    # LOG-5: the count is of the entries the page shows — and the rest of the
+    # partition's tests log into the same buffer from this VM, so what is
+    # asserted is that the two agree, from one render, rather than that nothing
+    # else was logged in between.
+    document = view |> render() |> LazyHTML.from_fragment()
+    shown = document |> LazyHTML.query("#log-entries li[data-level]") |> Enum.count()
+
+    assert shown >= 2
+    count = document |> LazyHTML.query("#log-count") |> LazyHTML.text() |> String.trim()
+    assert count == "#{shown} entries"
+
     assert has_element?(view, "#log-entries li", "logs-live: first line")
     assert has_element?(view, "#log-entries li", "logs-live: second line")
     assert has_element?(view, "#log-entries li", "warning")
@@ -44,8 +54,10 @@ defmodule EliaWeb.LogsLiveTest do
   # LOG-6
   test "updates live as new entries arrive", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/logs")
-    refute has_element?(view, "#log-entries li[data-level]")
 
+    # A line logged after the page mounted reaches it without a reload. Whether
+    # the buffer was empty at mount is not this test's to say: the rest of the
+    # partition's tests log into it from this VM.
     log!("logs-live: appears later")
     assert has_element?(view, "#log-entries li[data-level]", "logs-live: appears later")
   end
