@@ -337,15 +337,20 @@ excluded`). Run that one yourself instead:
   partition instead of the sum. `bin/test --plan` prints the split without
   running anything, and `bin/test test/foo_test.exs` (or `--failed`, or `--only`)
   falls back to one plain `mix test` (SUITE-6).
-- The split is by file, weighted by how slow each one measured: the deploy tests
-  and the restart tests each lead their own partition. A new file needs no entry
-  — an unlisted file gets the default (190) and lands on the lightest partition
-  (SUITE-3). The weights are a comment away in `bin/test`; each one is a file's
-  own `Finished in …` from `mix test <file>` run alone on a 4-core machine, so
-  re-measure that way when a partition feels lopsided (`mix test --slowest` gives
-  per-test times, a different unit). Partitions cost more together than alone —
-  56/51/45/51s alone against 92/82/55/72s in one run on 2026-11-25 — so compare
-  partitions within a run, not across runs.
+- The split is by file, weighted by how slow each one measured: a file's own
+  `Finished in …` from `mix test <file>` run alone on a 4-core machine, which is
+  how the weights in `bin/test` were taken on 2026-12-02 — re-measure that way
+  when a partition feels lopsided (`mix test --slowest` gives per-test times, a
+  different unit). A new file needs no entry: an unlisted one gets the default
+  (130) and lands on the lightest partition (SUITE-3). The deploy tests are
+  three files, so that none of them is a floor a partition cannot get under.
+- Four partitions are what fits a 4-core machine. Six and eight measured slower
+  (73s and 74s against 67s), and `mix test --max-cases 2` against `8` made no
+  difference (71s and 70s): the machine is saturated rather than waiting, so
+  four partitions of 49s of file time each came out 68/66/58/60s in one run.
+  Compare partitions within a run, not across runs, and expect the wall time to
+  sit near the whole suite's work divided by the cores rather than at the
+  slowest partition's measured sum.
 - A deploy test pays for a real `mix test` in its throwaway tree unless it asks
   not to: `Deploy.deploy/2`, `hot_reload/2`, `restart/2` and `Runner.start/2`
   take `skip_tests: true`, DEPLOY-40's deploy that leaves the suite out — the
