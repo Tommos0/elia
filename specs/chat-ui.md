@@ -171,8 +171,9 @@ scrolled up within it was pulled back to the end by the content arriving next.
   12rem and 40rem (and at most half the window), is kept in the browser's
   `localStorage`, and survives LiveView patches and navigation between chats.
 - **UI-32** The header on every page carries a "Chats" control first, to the
-  left of Files, Sessions, System and Settings, with the open project next to
-  the logo (PROJ-29). It opens the chat
+  left of Files and Settings, with the open project next to the logo
+  (PROJ-29). Sessions and System are not in the header: both pages are reached
+  from the settings page (CONF-42). It opens the chat
   list's drawer (`#chats-toggle`, UI-36, UI-91) rather than leaving the page: it
   is a button that opens the list and closes it again, and it never navigates —
   pressing it opens no other chat and loads no other page. Nothing in the header

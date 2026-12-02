@@ -43,7 +43,9 @@ now?" without opening a terminal.
   and critical values show their label as text, not only as a colour.
 - **SYS-10** Byte counts are shown in binary units (B, KiB, MiB, GiB, TiB)
   with one decimal above bytes; rates add "/s".
-- **SYS-11** The app header has a "System" link to `/system`.
+- ~~**SYS-11** The app header has a "System" link to `/system`.~~
+  Retired: the header keeps no System control; the page is reached from the
+  settings page's "Sessions and system" section (`#system-link`, CONF-42).
 - **SYS-12** `/system` is as wide as the screen, never wider: its rows of cards
   — the tiles (SYS-7), the CPU-cores and memory row, and the interfaces and VM
   row — are the screen's width on a phone, one column of them, rather than
@@ -68,7 +70,7 @@ now?" without opening a terminal.
   share, memory and disks, the network rates, the percentages' status and the
   units — SYS-1 to SYS-6, SYS-9, SYS-10).
 - `test/elia_web/live/system_live_test.exs` (the page, its refresh and its
-  history, the header link — SYS-2, SYS-5 to SYS-8, SYS-11).
+  history — SYS-2, SYS-5 to SYS-8).
 - `test/elia_web/live/dashboard_test.exs` (the system card, SYS-1, SYS-2, SYS-7).
 - `test/elia_web/browser/small_screen_layout_test.exs` (SYS-1's sections and
   SYS-12 at a phone width).

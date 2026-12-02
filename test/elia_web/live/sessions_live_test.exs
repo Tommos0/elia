@@ -20,11 +20,8 @@ defmodule EliaWeb.SessionsLiveTest do
     kinds |> Enum.reject(&(map_size(diff[&1]) > 0)) |> await_diffs()
   end
 
-  # CLIENT-5, CLIENT-9
+  # CLIENT-5
   test "lists the viewer's own tab", %{conn: conn} do
-    {:ok, chat, _} = live(conn, ~p"/c/#{Agent.new_id()}")
-    assert has_element?(chat, "#sessions-link[href='/sessions']")
-
     {:ok, view, _} = live(conn, ~p"/sessions")
     assert has_element?(view, "#client-sessions #this-tab")
     assert has_element?(view, "#session-count")

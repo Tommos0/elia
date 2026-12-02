@@ -56,6 +56,18 @@ defmodule EliaWeb.SettingsLiveTest do
     render_async(view)
   end
 
+  # CONF-42, UI-32
+  test "the sessions and the system page are reached from their own section", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/settings")
+
+    assert has_element?(view, "#sessions-system #sessions-link[href='/sessions']", "Sessions")
+    assert has_element?(view, "#sessions-system #system-link[href='/system']", "System")
+
+    # UI-32: no control for either page sits in the header any more.
+    refute has_element?(view, "header #sessions-link")
+    refute has_element?(view, "header #system-link")
+  end
+
   # CONF-9, CONF-12, CONF-13
   test "lists providers with their key status and the database location", %{conn: conn} do
     configure(Anthropic, api_key: "sk-ant-env-wxyz")
@@ -498,17 +510,18 @@ defmodule EliaWeb.SettingsLiveTest do
   end
 
   # CONF-25, CONF-26
-  test "the page is five collapsible sections, all collapsed on load", %{conn: conn} do
+  test "the page is six collapsible sections, all collapsed on load", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/settings")
 
-    # CONF-25: five sections, in this order, each one a `<details>` the browser
+    # CONF-25: six sections, in this order, each one a `<details>` the browser
     # itself expands — so none of them is open until its header is clicked.
     sections = [
       {"appearance", "Appearance"},
       {"providers", "LLM providers"},
       {"deployment", "Deployment"},
       {"push-section", "Push notifications"},
-      {"elia-api", "Elia API"}
+      {"elia-api", "Elia API"},
+      {"sessions-system", "Sessions and system"}
     ]
 
     for {id, title} <- sections do
@@ -527,6 +540,7 @@ defmodule EliaWeb.SettingsLiveTest do
     assert has_element?(view, "#deployment #deploy-status")
     assert has_element?(view, "#push-section #push-count")
     assert has_element?(view, "#elia-api #elia-api-token")
+    assert has_element?(view, "#sessions-system #sessions-link")
 
     # ...and what belongs to no section stays visible (CONF-12).
     assert has_element?(view, "#settings-path")

@@ -768,7 +768,7 @@ defmodule EliaWeb.ChatLiveTest do
     {:ok, view, _html} = live(conn, ~p"/c/#{Agent.new_id()}")
 
     # UI-32: on the chat page the first control is the chat list's toggle.
-    for id <- ~w(chats-toggle files-link sessions-link system-link settings-link) do
+    for id <- ~w(chats-toggle files-link settings-link) do
       assert has_element?(view, "header ##{id}[title]")
       assert has_element?(view, "header ##{id} span.sr-only.sm\\:not-sr-only")
     end
@@ -787,7 +787,7 @@ defmodule EliaWeb.ChatLiveTest do
     {:ok, view, html} = live(conn, ~p"/c/#{Agent.new_id()}")
 
     assert has_element?(view, "header #chats-toggle")
-    assert before?(html, "id=\"chats-toggle\"", "id=\"sessions-link\"")
+    assert before?(html, "id=\"chats-toggle\"", "id=\"files-link\"")
     assert before?(html, "id=\"project-switcher\"", "id=\"chats-toggle\"")
 
     # Clicking it opens the drawer. The view is still mounted afterwards, so

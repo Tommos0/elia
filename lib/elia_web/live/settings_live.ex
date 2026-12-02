@@ -1098,6 +1098,42 @@ defmodule EliaWeb.SettingsLive do
             </div>
           </.collapsible>
 
+          <%!-- CONF-42, UI-32: the two read-only pages have no header control of
+          their own; they are reached from here. --%>
+          <.collapsible
+            id="sessions-system"
+            icon="hero-signal"
+            title="Sessions and system"
+            blurb="Every tab connected to Elia, and how this machine is doing."
+          >
+            <div class="space-y-2">
+              <.link
+                navigate={~p"/sessions"}
+                id="sessions-link"
+                class="flex items-center gap-3 rounded-xl border border-base-300 px-4 py-3 text-sm transition hover:border-base-content/20 hover:shadow-sm"
+              >
+                <.icon name="hero-signal" class="size-4 shrink-0 text-base-content/60" />
+                <span class="font-medium">Sessions</span>
+                <span class="min-w-0 truncate text-xs text-base-content/50">
+                  Every tab connected to Elia, and where it is.
+                </span>
+                <.icon name="hero-chevron-right" class="ml-auto size-4 shrink-0 text-base-content/40" />
+              </.link>
+              <.link
+                navigate={~p"/system"}
+                id="system-link"
+                class="flex items-center gap-3 rounded-xl border border-base-300 px-4 py-3 text-sm transition hover:border-base-content/20 hover:shadow-sm"
+              >
+                <.icon name="hero-chart-bar" class="size-4 shrink-0 text-base-content/60" />
+                <span class="font-medium">System</span>
+                <span class="min-w-0 truncate text-xs text-base-content/50">
+                  CPU, memory, disks, the network and the VM.
+                </span>
+                <.icon name="hero-chevron-right" class="ml-auto size-4 shrink-0 text-base-content/40" />
+              </.link>
+            </div>
+          </.collapsible>
+
           <p
             id="settings-path"
             class="mt-8 flex items-center gap-2 text-xs text-base-content/50"

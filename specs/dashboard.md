@@ -131,7 +131,7 @@ replaced (PROJ-23) is gone: a project is opened and changed from its own page
   refreshed every 2 seconds while connected (SYS-7), formatting percentages and
   bytes as the System page does (SYS-9, SYS-10). A section whose source is
   missing reads "Unavailable" (SYS-1) while the others still render, and a link
-  (`#dash-system-link`) goes to `/system` (SYS-11).
+  (`#dash-system-link`) goes to `/system`.
 - **DASH-11** A "Deploy" card (`#deploy-card`) reports the deploy state from
   `Elia.Deploy.status/0` (DEPLOY-17), refreshed when the page mounts and every
   10 seconds while connected: "N commits to deploy" (`#deploy-pending`) when the

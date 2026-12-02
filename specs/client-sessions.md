@@ -53,7 +53,9 @@ sessions ([Agent sessions](agent-sessions.md)), which are conversations.
   versions aren't shown: browsers freeze them (macOS always reports 10.15.7,
   Windows 11 reports 10). iOS and Android count as mobile. Unrecognised
   values show as "Unknown browser" and "Unknown OS".
-- **CLIENT-9** The app header has a "Sessions" link to `/sessions`.
+- ~~**CLIENT-9** The app header has a "Sessions" link to `/sessions`.~~
+  Retired: the header keeps no Sessions control; the page is reached from the
+  settings page's "Sessions and system" section (`#sessions-link`, CONF-42).
 
 ## Out of scope
 
@@ -76,8 +78,8 @@ LiveViews), `EliaWeb.UserAgent`, `EliaWeb.SessionsLive`.
 ## Tests
 
 - `test/elia_web/live/sessions_live_test.exs` (the tracked page and what it
-  records, the list and its rows, the live updates, the header link — CLIENT-1
-  to CLIENT-3, CLIENT-5 to CLIENT-7, CLIENT-9, CLIENT-10).
+  records, the list and its rows, the live updates — CLIENT-1 to CLIENT-3,
+  CLIENT-5 to CLIENT-7, CLIENT-10).
 - `test/elia_web/user_agent_test.exs` (the browser and OS summary, CLIENT-8).
 - No test: CLIENT-4 — tracking across nodes needs more than one node, and the
   suite runs none.

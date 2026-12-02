@@ -3,11 +3,9 @@ defmodule EliaWeb.SystemLiveTest do
 
   import Phoenix.LiveViewTest
 
-  # SYS-6, SYS-7, SYS-11
-  test "renders the dashboard sections and header link", %{conn: conn} do
+  # SYS-6, SYS-7
+  test "renders the dashboard sections", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/system")
-
-    assert has_element?(view, "#system-link[href='/system']")
 
     for id <- ~w(system-host system-uptime tile-cpu tile-memory tile-load tile-network
                  cpu-cores memory-detail disks network vm) do
