@@ -349,14 +349,16 @@ excluded`). Run that one yourself instead:
   difference (71s and 70s): the machine is saturated rather than waiting, so
   four partitions of 49s of file time each came out 68/66/58/60s in one run.
   Compare partitions within a run, not across runs, and expect the wall time to
-  sit near the whole suite's work divided by the cores rather than at the
-  slowest partition's measured sum.
+  be about 1.4× the whole suite's work divided by the cores — 198s of file time
+  on four cores came out 68/66/58/60s — rather than the slowest partition's
+  measured sum.
 - A deploy test pays for a real `mix test` in its throwaway tree unless it asks
   not to: `Deploy.deploy/2`, `hot_reload/2`, `restart/2` and `Runner.start/2`
   take `skip_tests: true`, DEPLOY-40's deploy that leaves the suite out — the
   same deploy in every other respect (merge, deps, front end, load), about 0.55s
   cheaper a call. A test whose subject is not the suite step should ask for it
-  (`deployment_test.exs` has helpers); the ones whose subject *is* it — DEPLOY-5,
+  (`deploy_untested`, `hot_reload_untested` and `restart_untested` in
+  `test/support/deploy_case.ex`); the ones whose subject *is* it — DEPLOY-5,
   DEPLOY-18, DEPLOY-19, DEPLOY-21, DEPLOY-23, ISOL-14 — run the real suite.
 - A chat's own `ELIA_CHAT_ID` does not break the suite: `test/elia/skills/shell_test.exs`
   (SHELL-14) passes with it set and with it unset, because the harness scrubs the

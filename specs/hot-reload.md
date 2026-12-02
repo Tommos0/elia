@@ -95,7 +95,8 @@ server started, before it reloads.
 
 ## Tests
 
-- `test/elia/deployment_test.exs` (the deploy, hot reload included: available
+- `test/elia/deployment_steps_test.exs` and `test/elia/deployment_test.exs` (the
+  deploy, hot reload included: available
   only with Mix loaded, the suite it always runs first, the rollback when it
   fails, the tree it loads, the compile error, the children the running server
   lacks, the modules a reload purges and the ones it leaves — HOT-2 to HOT-7,

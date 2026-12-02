@@ -149,4 +149,4 @@ RECOVER-15).
 `test/elia_web/recovery_test.exs`: the page and its record (RECOVER-10,
 RECOVER-11), starting a rollback (RECOVER-12), the origin rule and the
 refusals (RECOVER-13, RECOVER-14). The rollback itself is
-`test/elia/deployment_test.exs` (DEPLOY-26).
+`test/elia/deployment_rollback_test.exs` (DEPLOY-26).

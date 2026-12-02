@@ -614,8 +614,9 @@ served from there (PREVIEW-2, PREVIEW-4).
 
 ## Tests
 
-`test/elia/deployment_test.exs` (a chat's workspace is its project's folder and
-nothing is created for it, the trunk, the deploy, the front
+`test/elia/deployment_test.exs`, `test/elia/deployment_steps_test.exs` and
+`test/elia/deployment_rollback_test.exs` (a chat's workspace is its project's
+folder and nothing is created for it, the trunk, the deploy, the front
 end it builds before it loads — the staged build, what it promotes, and what a
 rejected deploy leaves as it was (DEPLOY-31, DEPLOY-32) — and the bundle it
 checks for, whether a restart is possible (DEPLOY-33), a merge that fails and

@@ -92,6 +92,6 @@ crash takes the VM down instead of leaving it empty.
 - `test/elia/install_service_test.exs` (the unit template, the installer and
   its refusals, RESTART-8 to RESTART-10).
 - `test/elia/shell_test.exs` (the jail reaches the unit file, RESTART-8).
-- `test/elia/deployment_test.exs` and `test/elia_web/live/settings_live_test.exs`
+- `test/elia/deployment_steps_test.exs` and `test/elia_web/live/settings_live_test.exs`
   (the Settings page's restart control, and the server that is not offered one
   because nothing would bring it back, RESTART-11, RESTART-12).

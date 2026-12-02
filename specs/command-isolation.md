@@ -574,9 +574,10 @@ lock, and `Elia.Deploy`'s worktree administration.
   from the same tool context the test above proves carries it, and hands it to
   the same `Elia.Shell.run/2` the isolation tests drive directly, so a test would
   drive the pairing twice rather than the behaviour twice.
-- `test/elia/deployment_test.exs` (the deploy's fetch, DEPLOY-18; the jail the
-  deploy's own commands run in, ISOL-13, ISOL-14, ISOL-20; a hook and an
-  fsmonitor the repository names not run by the harness's own git, ISOL-30).
+- `test/elia/deployment_test.exs` and `test/elia/deployment_steps_test.exs` (the
+  deploy's fetch, DEPLOY-18; the jail the deploy's own commands run in, ISOL-13,
+  ISOL-14, ISOL-20; a hook and an fsmonitor the repository names not run by the
+  harness's own git, ISOL-30).
 - `test/elia/self_modification_test.exs` (the classes a path falls in, the
   real location it is judged by, and a path with none — WS-1 to WS-3, WS-5 to
   WS-8; that a class decides nothing about what a command may write, ISOL-13,
