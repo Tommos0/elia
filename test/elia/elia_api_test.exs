@@ -999,6 +999,11 @@ defmodule Elia.EliaApiTest do
     indented = "Gedaan:\n  1. de spec.\n  2. de code.\n  3. de tests.\n  4. de commit."
     assert Operator.bound(indented) == "Gedaan:\n  1. de spec.\n  2. de code.\n  3. de tests.…"
 
+    # A CRLF line ending is one grapheme, and a list it ends is no more a series
+    # of sentences than one ended by a bare newline.
+    crlf = "Gedaan:\r\n1. de spec.\r\n2. de code.\r\n3. de tests.\r\n4. de commit."
+    assert Operator.bound(crlf) == "Gedaan:\r\n1. de spec.\r\n2. de code.\r\n3. de tests.…"
+
     assert Operator.bound("2024. Dat was het jaar. Het tweede. Het derde. Het vierde.") ==
              "2024. Dat was het jaar. Het tweede.…"
 

@@ -84,13 +84,14 @@ operation is the one its own spec already defines (SESS, APPR, ASK, DONE, STOP)
 - **EAPI-21** What a caller is answered with is bounded, whatever the operator
   wrote: at most three sentences and at most 400 characters, with the `…` that
   marks a cut inside that count. A reply is cut at the end of the last sentence
-  that fits — a list marker such as `1.`, indented or not, being no sentence end —
-  where no sentence
-  ends within the bound at the last whitespace before it, and at the bound itself
-  where there is no whitespace, so a word is split only where there is nothing to
-  cut at. A reply already within the bound is answered as it is, and the
-  operator's chat keeps the whole of what it wrote, which is where the rest of it
-  is read (EAPI-4). Both doors cut it the same way (OPLOG-10).
+  that fits; where no sentence ends within the bound, at the last whitespace
+  before it; and at the bound itself where there is no whitespace — so a word is
+  split only where there is nothing to cut at. A list marker such as `1.` is no
+  sentence end, whether indented or not and whatever line ending it follows, and a
+  marker's number is a short one, so a reply that opens `2024.` is a sentence. A
+  reply already within the bound is answered as it is, and the operator's chat
+  keeps the whole of what it wrote, which is where the rest of it is read
+  (EAPI-4). Both doors cut it the same way (OPLOG-10).
 
 ## Terms
 

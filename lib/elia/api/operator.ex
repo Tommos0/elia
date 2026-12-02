@@ -272,6 +272,7 @@ defmodule Elia.Api.Operator do
     case Enum.drop_while(before, &(&1 in [" ", "\t"])) do
       [] -> true
       ["\n" | _rest] -> true
+      ["\r\n" | _rest] -> true
       _text -> false
     end
   end
