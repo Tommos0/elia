@@ -1,10 +1,11 @@
 defmodule Elia.EliaApiTest do
-  # EAPI-1 to EAPI-14 (specs/elia-api.md): the one route another program on this
-  # machine calls, and the operator's toolset behind it. The whole file drives
-  # sessions and starts chats, so it is not async.
+  # EAPI-1 to EAPI-14 and EAPI-17 to EAPI-21 (specs/elia-api.md): the one route
+  # another program on this machine calls, the operator's toolset behind it, and
+  # the bound on what a caller is answered with. The whole file drives sessions
+  # and starts chats, so it is not async.
   use EliaWeb.ConnCase, async: false
 
-  alias Elia.Api.{Config, Tools}
+  alias Elia.Api.{Config, Operator, Tools}
   alias Elia.{Agent, FakeLLM, OperatorLog, Projects, Settings, Skills, Store}
   alias Elia.LLM.Message
 
@@ -951,20 +952,71 @@ defmodule Elia.EliaApiTest do
 
   ## EAPI-20
 
-  # EAPI-20: the reply is a few sentences by default — the chat's id and a line on
-  # what the chat does — and a longer explanation or a report only when the caller
-  # asks for one, with the task's own words left out of it.
+  # EAPI-20: the reply is a few sentences — the chat's id and a line on what the
+  # chat does, with the task's own words left out — and the instructions say the
+  # bound of EAPI-21 cuts it, so the chat's id comes first.
   test "the operator's instructions keep a reply to a few sentences" do
     instructions = Tools.instructions()
 
     assert instructions =~ "Keep the reply to a few sentences"
     assert instructions =~ "the caller hears it spoken"
+    assert instructions =~ "only its first three sentences or 400 characters"
     assert instructions =~ "the chat's id and a line, and nothing more"
     assert instructions =~ "Never repeat the task you gave the chat"
     assert instructions =~ "leave out the reasons and the detail"
+  end
 
-    assert instructions =~
-             "a longer explanation or a report only when the caller asks for one"
+  ## EAPI-21
+
+  # EAPI-21: what a caller is answered with is bounded — three sentences and 400
+  # characters — cut at a sentence end, or at a space where no sentence ends
+  # within the bound, and marked with `…` so no word is cut in two.
+  test "a long reply is cut at the bound and a short one is answered as it is" do
+    short = "Started chat `c1`; it is writing the release notes."
+    assert Operator.bound(short) == short
+
+    # Three sentences, the last of them past the bound: the reply is cut at the
+    # end of the third one.
+    long =
+      "Started chat `c1`. It is writing the release notes. " <>
+        "It will take a while. Ask me again later."
+
+    assert Operator.bound(long) ==
+             "Started chat `c1`. It is writing the release notes. It will take a while.…"
+
+    # A bold sentence keeps its closing marks rather than leaving half of them
+    # behind, and the reply is cut after the third sentence.
+    bold = "**Oorzaak.** Nog iets. Derde zin. Vierde zin."
+    assert Operator.bound(bold) == "**Oorzaak.** Nog iets. Derde zin.…"
+
+    # A reply with no sentence end within the bound is cut at the last space
+    # before it, never in the middle of a word.
+    words = Operator.bound(String.duplicate("woord ", 100))
+    assert String.ends_with?(words, "woord…")
+    assert String.length(words) <= 401
+  end
+
+  # EAPI-21: a caller is answered with the bound, and the operator's own chat
+  # keeps the whole of what it wrote, which is where the rest of it is read
+  # (EAPI-4).
+  test "a caller is answered with the bound and the operator's chat keeps it all",
+       %{conn: conn} do
+    long =
+      "Started chat `c1`. It is writing the release notes. It will take a while. " <>
+        "Ask me again later."
+
+    FakeLLM.push(reply(long))
+
+    conn = request(conn, "have the release notes written")
+    assert conn.status == 200
+    assert conn.resp_body == Operator.bound(long)
+    assert String.ends_with?(conn.resp_body, "…")
+
+    messages = Agent.snapshot(operator()).messages
+
+    assert Enum.any?(messages, fn message ->
+             message.role == :assistant and Message.text_content(message) == long
+           end)
   end
 
   ## The whole way through
