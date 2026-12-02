@@ -118,3 +118,10 @@ another page ever frames something:
 - Both apps behind the same Cloudflare tunnel is what makes Stem's session
   cookie work in the frame: `*.wolk.run` is one site, so its `SameSite=Lax` is
   sent there, and its LiveView socket connects as usual.
+- A framed app on a phone is a context of its own: in an installed app on
+  Android the frame's `AudioContext` stays suspended, so `getUserMedia` and the
+  worklet both succeed, the button says Stop and the capture still posts
+  nothing — a flat level meter, no transcript, nothing in the log. Handing over
+  the microphone is all the panel can do; the framed app has to resume its own
+  context and say what happened when it cannot (Stem's XPORT-12, XPORT-13,
+  `specs/voice-panel.md` out of scope).
