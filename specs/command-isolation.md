@@ -596,7 +596,7 @@ lock, and `Elia.Deploy`'s worktree administration.
   once its commits are in the trunk (WTREE-9) and a machine with no git still
   giving its project: PROJ-38).
 - `test/elia/self_modification_test.exs` (the classes a path falls in, the
-  real location it is judged by, and a path with none — WS-1 to WS-3, WS-5 to
+  real location it is judged by, and a path with none — WS-1, WS-2, WS-5 to
   WS-8; that a class decides nothing about what a command may write, ISOL-13,
   ISOL-15, ISOL-16, ISOL-20).
 - `test/elia/agent_test.exs` and `test/elia/tasks_test.exs` (the setting, what

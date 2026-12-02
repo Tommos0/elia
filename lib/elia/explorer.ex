@@ -298,7 +298,7 @@ defmodule Elia.Explorer do
   def safe_path(rel, root \\ Workspace.root()) when is_binary(rel) do
     # EXPL-1
     with false <- String.contains?(rel, <<0>>),
-         {abs, class} when class in [:core, :extension] <- Workspace.resolve(rel, root),
+         {abs, :core} <- Workspace.resolve(rel, root),
          false <- symlink_on_path?(abs, root) do
       {:ok, abs}
     else

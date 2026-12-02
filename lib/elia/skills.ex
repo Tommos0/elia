@@ -201,7 +201,7 @@ defmodule Elia.Skills do
 
       real ->
         case Elia.Workspace.classify(real, root) do
-          class when class in [:core, :extension] ->
+          :core ->
             {:ok, real}
 
           class ->

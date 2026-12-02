@@ -12,7 +12,7 @@ command (ISOL-13) — so the classes decide where a chat may stand (`cd`, WD-5),
 what a host-side read refuses (a folder skill's instruction file, SKILL-17) and
 what the Files page may link (FLINK-5).
 
-A path is put in a class by how it is written (WS-1 to WS-3) and judged by
+A path is put in a class by how it is written (WS-1, WS-2) and judged by
 where it lands where the written path would hide what it reaches (WS-7 to
 WS-9): a link inside the workspace can otherwise name a protected or an outside
 target as an ordinary path, and a host-side read that never asks for approval
@@ -26,19 +26,25 @@ is read.
 
   | Class | Paths |
   | --- | --- |
-  | `:extension` | under `skills/` |
-  | `:core` | the rest of the workspace |
+  | `:core` | the workspace, `skills/` included |
   | `:protected` | `.git`, `_build`, `deps`, `.elia` at the root |
   | `:outside` | anything outside the workspace |
 
-  What the class decides is where a chat may stand (WD-5), what a host-side
-  read refuses (SKILL-17) and what the Files page may link (FLINK-5). No class
-  decides what may be written: a file is written by a command, which the jail
-  confines (ISOL-13).
+  Three classes and no fourth: the skills folder is the workspace like anything
+  else in it, because none of the three things a class decides — where a chat
+  may stand (WD-5), what a host-side read refuses (SKILL-17), what the Files
+  page may link (FLINK-5) — treats a skill any differently from a source file.
+  No class decides what may be written: a file is written by a command, which
+  the jail confines (ISOL-13).
 - **WS-2** Paths are fully expanded before they are classified, so `..`
   can't escape the workspace (`skills/../../etc` is `:outside`).
-- **WS-3** A path under `skills/` that goes through a symlink is `:core`, so
-  a symlink can't give extension rights to files elsewhere.
+- ~~**WS-3** A path under `skills/` that goes through a symlink is `:core`, so
+  a symlink can't give extension rights to files elsewhere.~~ Retired: there is
+  no extension class to give rights from (WS-1), so a `skills/` path that goes
+  through a link is `:core` like every other path of the workspace, and a link
+  under `skills/` reaches nothing WS-1 does not already give it. What still
+  holds is what the class never decided: a caller that must not be fooled by a
+  link compares real locations itself (WS-5).
 - **WS-4** The workspace root is a project's folder (PROJ-12), or Elia's own
   root — `config :elia, :workspace`, or the current directory if unset — for
   Elia's own project. The skills folder is `<root>/skills` and harness data is
@@ -49,8 +55,7 @@ is read.
   a path that doesn't exist yet, the same for its deepest existing ancestor with
   the rest of the path appended, so a path that isn't there is still judged by
   where it would land. The classes of WS-1 are decided on the path as
-  written (WS-2, WS-3 — a `skills/` path that goes through a symlink is `:core`),
-  which is what `Elia.Workspace.classify/2` answers; WS-7 to WS-9 judge a path
+  written (WS-1, WS-2), which is what `Elia.Workspace.classify/2` answers; WS-7 to WS-9 judge a path
   by where it lands, and a caller that must not be fooled by a link — `cd`
   (WD-5) or a folder skill's instruction read (SKILL-17) — compares real
   locations itself.
@@ -112,7 +117,7 @@ accepts, WS-10) and `Elia.Skills` (SKILL-17, SKILL-18).
   link resolved before it is judged, a path that isn't there, the real
   location of a path, a link chain at and past the bound, a path judged by where
   it lands when that is protected, outside or unresolvable, and a directory the
-  chat's project names — WS-1 to WS-3, WS-5 to WS-10).
+  chat's project names — WS-1, WS-2, WS-5 to WS-10).
 - `test/elia/deployment_test.exs` (the workspace root, and the live tree Elia's
   own data and skills folder live under — WS-4).
 - `test/elia_web/file_links_test.exs` (the class a mentioned path falls in,

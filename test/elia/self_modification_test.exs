@@ -27,10 +27,11 @@ defmodule Elia.SelfModificationTest do
   end
 
   describe "workspace policy" do
-    # WS-2: paths are fully expanded before they are classified, so `..` can't
-    # escape the workspace.
+    # WS-1, WS-2: paths are fully expanded before they are classified, so `..`
+    # can't escape the workspace — and the skills folder is `:core` like the rest
+    # of the workspace, since there is no class of its own any more.
     test "classifies paths" do
-      assert {_, :extension} = Workspace.resolve("skills/foo/SKILL.md")
+      assert {_, :core} = Workspace.resolve("skills/foo/SKILL.md")
       assert {_, :core} = Workspace.resolve("lib/elia/agent.ex")
       assert {_, :protected} = Workspace.resolve(".git/config")
       assert {_, :protected} = Workspace.resolve("deps/req/mix.exs")
@@ -63,9 +64,10 @@ defmodule Elia.SelfModificationTest do
                Elia.Workdir.resolve(outside, root, root, allowed: [real])
     end
 
-    # WS-3: a path under `skills/` that goes through a symlink is `:core`, so a
-    # link can't give extension rights to files elsewhere.
-    test "symlinks under skills/ are treated as core" do
+    # WS-1, WS-3's retirement: a path under `skills/` that goes through a
+    # symlink is `:core`, and so is one that doesn't — the class gives a skill
+    # nothing a link could hand to a file elsewhere.
+    test "symlinks under skills/ are core, like every other path" do
       File.mkdir_p!(in_root("skills"))
       File.mkdir_p!(in_root("lib"))
       File.ln_s!(in_root("lib"), in_root("skills/sneaky"))

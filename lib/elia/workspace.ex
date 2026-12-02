@@ -2,10 +2,15 @@ defmodule Elia.Workspace do
   @moduledoc """
   A directory the harness works in, and the policy classes for paths inside it:
 
-    * `:extension` - under the skills directory; the agent may change freely
-    * `:core` - the rest of the workspace; changes need user approval
-    * `:protected` - `.git`, `_build`, `deps`, `.elia`; never written by tools
+    * `:core` - the workspace, the skills directory included
+    * `:protected` - `.git`, `_build`, `deps`, `.elia`; out of a host-side read
+      and out of what the Files page links
     * `:outside` - not under the workspace
+
+  The skills directory is classified `:core` (`skills/` is WS-1's own example of
+  nothing special): since the file tools were retired, a class decides where a
+  chat may stand, what a host-side read refuses and what a page may link, and
+  none of those three treats a skill differently from any other file of the tree.
 
   Every path function works against a `root`: Elia's own source tree by default
   (WS-4), the live tree, or the folder of the chat's project (PROJ-12). Elia's
@@ -45,7 +50,7 @@ defmodule Elia.Workspace do
   """
   def data_dir(root \\ runtime_root()), do: Path.join(root, ".elia")
 
-  @type class :: :extension | :core | :protected | :outside
+  @type class :: :core | :protected | :outside
 
   @doc "Expands `path` against `root` and classifies it."
   @spec resolve(binary(), binary()) :: {binary(), class()}
@@ -59,8 +64,6 @@ defmodule Elia.Workspace do
     cond do
       not inside?(abs, root) -> :outside
       hd(Path.split(Path.relative_to(abs, root)) ++ [""]) in @protected -> :protected
-      # A symlink could point anywhere; don't give it extension privileges.
-      inside?(abs, skills_dir(root)) and not symlink_on_path?(abs, root) -> :extension
       true -> :core
     end
   end
@@ -133,11 +136,4 @@ defmodule Elia.Workspace do
 
   defp inside?(path, dir), do: path == dir or String.starts_with?(path, dir <> "/")
 
-  defp symlink_on_path?(abs, root) do
-    abs
-    |> Path.relative_to(root)
-    |> Path.split()
-    |> Enum.scan(root, &Path.join(&2, &1))
-    |> Enum.any?(fn path -> match?({:ok, %File.Stat{type: :symlink}}, File.lstat(path)) end)
-  end
 end
